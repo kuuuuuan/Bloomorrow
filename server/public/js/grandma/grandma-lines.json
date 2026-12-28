@@ -1,0 +1,67 @@
+{
+  "idle": [
+    "Hello, sweetie. Bedtime is at {bedtime} tonight, don't forget.",
+    "Grandma watered the garden. Your pot is waiting for tonight's seed.",
+    "Busy day? Save some energy for a good long sleep.",
+    "Your flowers from last week still smell lovely, dear."
+  ],
+  "gentle": [
+    "It's {bedtime}, sweetie. Your phone needs a nap too.",
+    "Time to tuck your phone into its little bed, dear.",
+    "The moon is up. Let's plant tonight's seed, shall we?",
+    "Pop the phone in the dock and I'll start the kettle of dreams.",
+    "Eyes are heavy? That's your body saying good night."
+  ],
+  "nudge": [
+    "One more scroll and your eyes will be red tomorrow!",
+    "Sweetie, the seed won't plant itself. Phone in the dock, please.",
+    "Grandma is counting. Phone down by the time I reach ten!",
+    "Those videos will still be there in the morning, I promise.",
+    "You're late, dear. Your pot is getting cold and lonely."
+  ],
+  "worried": [
+    "Grandma can't sleep until your phone is tucked in.",
+    "It's so late, sweetie. Please, just put it in the dock.",
+    "I'm worried about you. Your body needs this rest.",
+    "Even the owls are yawning. Please go to bed, dear.",
+    "Tomorrow-you will thank tonight-you. Phone down, please."
+  ],
+  "planting": [
+    "There goes the seed. Sleep well, it'll grow with you.",
+    "Good night, sweetie. I'll keep an eye on your sprout.",
+    "Seed is in the soil. Close your eyes now, dear.",
+    "Sweet dreams. Let's see what blooms by morning."
+  ],
+  "growing": [
+    "Shh... it's growing. Back to sleep, sweetie.",
+    "Every minute of sleep is a drop of water for your sprout.",
+    "Zzz... Grandma is dozing too."
+  ],
+  "crying": [
+    "Oh dear, your sprout is crying! Put it back within 3 minutes?",
+    "Sweetie, the little plant needs you asleep. Phone back, please!",
+    "Quick, quick! Tuck the phone in before the sprout wilts!",
+    "Just a peek? Fine, now put it back for your plant."
+  ],
+  "withered": [
+    "Oh, the sprout wilted. That's alright, we'll try again tomorrow.",
+    "Don't be sad, dear. Every night is a new seed.",
+    "Grandma has plenty of seeds. Tomorrow will be better."
+  ],
+  "morning": [
+    "Good morning, sweetie! Look what grew while you slept.",
+    "Rise and shine! {sleepHours} hours of sleep made this beauty.",
+    "Deep sleep at {deepPct}% last night. Look how tall that stem is!",
+    "What a lovely {flowerType} flower. You did well, dear."
+  ],
+  "angry": [
+    "Last warning! Phone in the dock, right now!",
+    "Enough! At thirty minutes late, Grandma puts the seeds away.",
+    "I am very cross with you. Put that phone down!"
+  ],
+  "too-late": [
+    "That's it! No seed tonight. Come on time tomorrow.",
+    "Too late! Grandma is not planting anything tonight.",
+    "Hmph! The seeds are put away. We talk tomorrow."
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "dream-garden",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bloomorrow: ESP32 phone dock + SQLite + Socket.IO + pixel-art plant web page",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "reset-sample-data": "node database/reset-sample-data.js",
+    "test": "node --test \"tests/*.test.js\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "openai": "^7.80.0",
+    "socket.io": "^4.8.4"
+  }
+}

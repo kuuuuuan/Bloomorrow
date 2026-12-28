@@ -1,0 +1,111 @@
+/*
+ * Project: Bloomorrow
+ * File: server/public/css/garden-shop.css
+ * Purpose: The garden canvas, the coin badge, and the shop panel on the home page.
+ */
+
+/* ---------- Garden canvases and coin indicator ---------- */
+#home-garden, #night-garden {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+#home-garden {
+  object-position: center 45%;
+}
+#night-garden {
+  object-position: center bottom;
+}
+#home-scene {
+  overflow: hidden;
+}
+#page-home .page-title {
+  gap: .6rem;
+}
+#page-home .page-title h1 {
+  margin-right: auto;
+}
+#btn-shop {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  background: #ffe08a;
+}
+#btn-shop::before, .coin::after {
+  content: '';
+  display: inline-block;
+  width: 1.6rem;
+  height: 1.6rem;
+  background: url('../images/icons/coin.png') center / contain no-repeat;
+  image-rendering: pixelated;
+}
+.coin::after {
+  margin-left: .4rem;
+  vertical-align: -.3rem;
+}
+
+/* ---------- Shop tabs, item cards, and actions ---------- */
+#shop {
+  flex: none;
+  padding: 1.4rem 1.6rem 1.6rem;
+}
+#shop-tabs {
+  display: flex;
+  gap: .6rem;
+}
+#shop-tabs button {
+  flex: 1;
+  min-height: 4.4rem;
+  border-radius: 4.8rem;
+  font: .85rem/1 var(--pixel);
+}
+#shop-tabs button[aria-pressed='true'] {
+  background: var(--orange);
+}
+#shop-items {
+  margin: 1rem 0;
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+}
+#shop-items button {
+  flex: 0 0 9.6rem;
+  padding: .8rem .4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: .2rem solid var(--line);
+  border-radius: 1rem;
+  font: 600 1.2rem/1.4 var(--plain);
+}
+#shop-items button[aria-pressed='true'] {
+  border-color: var(--green-dark);
+}
+#shop-items canvas {
+  width: 8rem;
+  height: 5.6rem;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#shop-items small {
+  color: var(--tan-text);
+  font-weight: 400;
+}
+#shop-foot {
+  display: flex;
+  gap: 1rem;
+}
+#shop-foot button {
+  flex: 1;
+  min-height: 4.4rem;
+}
+#shop-close {
+  border: 1px solid #c5c5c5;
+  border-radius: 4.8rem;
+}
+#shop-buy:disabled {
+  opacity: .5;
+  cursor: default;
+}

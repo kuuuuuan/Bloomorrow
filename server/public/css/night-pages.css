@@ -1,0 +1,234 @@
+/*
+ * Project: Bloomorrow
+ * File: server/public/css/night-pages.css
+ * Purpose: Bedtime to morning: the black night page and the wake-up page.
+ */
+
+/* ---------- Night: waiting, planting, growing, crying, withered ---------- */
+
+#phone[data-page='night'], [data-page='night'] #top-bar {
+  background: #000;
+}
+[data-page='night'] #wordmark {
+  visibility: hidden;
+}
+#page-night {
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+  background: #000;
+  color: #fff;
+  text-align: center;
+}
+#page-night .heading {
+  margin-top: clamp(0rem, calc((100vh - 60rem) * .3), 4rem);
+}
+#night-title {
+  font-size: 1.4rem;
+  line-height: 1.7;
+}
+#night-sub {
+  min-height: 2rem;
+  margin-top: .6rem;
+  color: #d5d5d5;
+}
+#night-symbol {
+  flex: 0 1 12rem;
+  min-height: 6rem;
+  display: grid;
+  place-items: center;
+}
+#night-symbol > * {
+  display: none;
+}
+#night-symbol .lock {
+  height: 100%;
+  max-height: 9.6rem;
+  image-rendering: pixelated;
+}
+#page-night:is([data-state='growing'], [data-state='planting']) .lock { 
+    display: block; 
+}
+#page-night[data-state='nap'] #countdown { 
+    display: block; font: 4.4rem/1.2 var(--pixel); 
+}
+#page-night[data-state='crying'] #countdown {
+  display: block;
+  color: var(--pink);
+  font: 4.4rem/1.2 var(--pixel);
+}
+[data-state='crying'] #night-title {
+  color: var(--pink);
+}
+#page-night[data-state='waiting'] .phone-to-dock {
+  display: block;
+}
+#night-scene {
+  position: relative;
+  flex: 0 1 26.6rem;
+  min-height: 13rem;
+  width: 100%;
+  border: 2px solid #a5a4a4;
+  border-radius: 1.2rem;
+  overflow: hidden;
+}
+#night-scene img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+}
+.plant-place {
+  position: absolute;
+  inset: 0 0 1.4rem;
+}
+/* the plant stands between the cat and the tulips */
+.plant-place canvas {
+  position: absolute;
+  left: 62.5%;
+  bottom: 0;
+  transform: translateX(-50%);
+  image-rendering: pixelated;
+}
+#night-foot {
+  flex: none;
+  width: 100%;
+  min-height: 15rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+#night-foot > * {
+  display: none;
+}
+#night-alarm {
+  align-items: center;
+  gap: 1.6rem;
+  font: .95rem/1 var(--pixel);
+}
+#night-alarm img {
+  width: 2.1rem;
+}
+[data-state='growing'] #night-alarm, [data-state='planting'] #night-alarm {
+  display: flex;
+}
+:is([data-state='waiting'], [data-state='nap'], [data-state='crying'], [data-state='withered']) #night-advice { 
+    display: flex; 
+    width: 100%; 
+    color: var(--ink); 
+}
+#night-advice > :first-child {
+  font-size: 1.35rem;
+}
+#night-back {
+  display: block;
+  min-height: 4.4rem;
+}
+[data-state='waiting'] #night-back {
+  background: none;
+  border: 2px solid #fff;
+  color: #fff;
+}
+.phone-to-dock {
+  height: 100%;
+  aspect-ratio: 1;
+  background: url('../images/icons/phone-to-dock.png') 0 0 / 800% 100%;
+  image-rendering: pixelated;
+  animation: into-dock 2s steps(8, jump-none) infinite;
+}
+@keyframes into-dock {
+  to {
+    background-position: 100% 0;
+  }
+}
+
+/* ---------- Wake-up ---------- */
+
+#page-wake-up {
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(#fff, var(--cream));
+  text-align: center;
+}
+[data-page='wake-up'] #top-bar {
+  background: #fff;
+}
+#wake-picture {
+  position: relative;
+  flex: 0 1 30rem;
+  min-height: 16rem;
+  width: 100%;
+  cursor: pointer;
+}
+#wake-picture canvas {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  image-rendering: pixelated;
+}
+#wake-new {
+  position: absolute;
+  right: 6rem;
+  top: 2rem;
+  padding: .25rem 1.1rem;
+  background: #3f8a65;
+  color: #fff;
+  font-weight: 500;
+}
+[data-state='replay'] #wake-new {
+  display: none;
+}
+#wake-steps {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: .8rem;
+  height: 6.8rem;
+}
+#wake-steps img {
+  height: 4.4rem;
+}
+#wake-steps #wake-flower {
+  height: 6.4rem;
+}
+#wake-steps > * {
+  opacity: .25;
+  transition: opacity .3s;
+}
+#wake-steps > .reached {
+  opacity: 1;
+}
+#wake-steps i {
+  width: 2rem;
+  height: .4rem;
+  margin-bottom: 1.8rem;
+  background: radial-gradient(circle, #7c7a74 .2rem, transparent .21rem) 0 0 / .7rem .4rem;
+}
+#wake-title {
+  font-size: 2rem;
+  line-height: 1.4;
+}
+#wake-sub {
+  margin-top: 1rem; 
+  font-size: 1.6rem; 
+  white-space: pre-line;
+}
+#add-to-garden {
+  width: 25.8rem;
+}
+[data-state='replay'] #add-to-garden {
+  visibility: hidden;
+}
+#wake-clock {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  font: 1.96rem/1.4 var(--pixel);
+}
+#wake-clock img {
+  width: 2.9rem;
+  filter: brightness(0);
+}

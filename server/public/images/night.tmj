@@ -1,0 +1,127 @@
+{
+ "type": "map",
+ "version": "1.10",
+ "tiledversion": "1.10.2",
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "infinite": false,
+ "width": 15,
+ "height": 11,
+ "tilewidth": 16,
+ "tileheight": 16,
+ "nextlayerid": 7,
+ "nextobjectid": 2000,
+ "compressionlevel": -1,
+ "layers": [
+  {
+   "id": 1,
+   "name": "base",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "type": "imagelayer",
+   "image": "night/base.png",
+   "offsetx": 0,
+   "offsety": 0
+  },
+  {
+   "id": 2,
+   "name": "stars",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "type": "imagelayer",
+   "image": "night/stars.png",
+   "offsetx": 0,
+   "offsety": 0,
+   "properties": [
+    {
+     "name": "frames",
+     "type": "int",
+     "value": 2
+    },
+    {
+     "name": "fps",
+     "type": "int",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "moon",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "type": "imagelayer",
+   "image": "night/moon.png",
+   "offsetx": 107,
+   "offsety": 8
+  },
+  {
+   "id": 4,
+   "name": "cloud-1",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "type": "imagelayer",
+   "image": "night/cloud.png",
+   "offsetx": 32,
+   "offsety": 16,
+   "properties": [
+    {
+     "name": "drift",
+     "type": "int",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "name": "cloud-2",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "type": "imagelayer",
+   "image": "night/cloud.png",
+   "offsetx": 164,
+   "offsety": 20,
+   "properties": [
+    {
+     "name": "drift",
+     "type": "int",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "name": "characters",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "type": "objectgroup",
+   "draworder": "index",
+   "objects": [
+    {
+     "id": 600,
+     "name": "sleeping-cat",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 84,
+     "y": 154,
+     "width": 48,
+     "height": 2
+    }
+   ]
+  }
+ ],
+ "tilesets": []
+}

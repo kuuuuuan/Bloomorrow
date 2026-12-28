@@ -1,0 +1,168 @@
+{
+ "type": "map",
+ "version": "1.10",
+ "tiledversion": "1.10.2",
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "infinite": false,
+ "width": 15,
+ "height": 18,
+ "tilewidth": 16,
+ "tileheight": 16,
+ "nextlayerid": 11,
+ "nextobjectid": 2000,
+ "compressionlevel": -1,
+ "layers": [
+  {
+   "id": 1,
+   "name": "base",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "type": "imagelayer",
+   "image": "base/base.png",
+   "offsetx": 0,
+   "offsety": 0
+  },
+  {
+   "id": 3,
+   "name": "fence-back",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "type": "imagelayer",
+   "image": "fence/wood-back.png",
+   "offsetx": 0,
+   "offsety": 45
+  },
+  {
+   "id": 2,
+   "name": "house",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "type": "imagelayer",
+   "image": "house/red.png",
+   "offsetx": 56,
+   "offsety": 0
+  },
+  {
+   "id": 4,
+   "name": "beds",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "type": "imagelayer",
+   "image": "bed/wood.png",
+   "offsetx": 0,
+   "offsety": 0
+  },
+  {
+   "id": 8,
+   "name": "flowers",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "type": "objectgroup",
+   "draworder": "index",
+   "objects": [
+    {
+     "id": 800,
+     "name": "bed-1",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 17,
+     "y": 90,
+     "width": 64,
+     "height": 48
+    },
+    {
+     "id": 801,
+     "name": "bed-2",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 158,
+     "y": 90,
+     "width": 64,
+     "height": 48
+    },
+    {
+     "id": 802,
+     "name": "bed-3",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 17,
+     "y": 177,
+     "width": 64,
+     "height": 48
+    },
+    {
+     "id": 803,
+     "name": "bed-4",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 158,
+     "y": 177,
+     "width": 64,
+     "height": 48
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "name": "characters",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "type": "objectgroup",
+   "draworder": "index",
+   "objects": [
+    {
+     "id": 900,
+     "name": "grandma",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 30,
+     "y": 158,
+     "width": 180,
+     "height": 9
+    },
+    {
+     "id": 901,
+     "name": "cat",
+     "type": "",
+     "rotation": 0,
+     "visible": true,
+     "x": 30,
+     "y": 158,
+     "width": 180,
+     "height": 9
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "name": "fence-front",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "type": "imagelayer",
+   "image": "fence/wood-front.png",
+   "offsetx": 0,
+   "offsety": 248
+  }
+ ],
+ "tilesets": []
+}

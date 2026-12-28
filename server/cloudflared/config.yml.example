@@ -1,0 +1,16 @@
+# 115-1 CPD Project | Dream Garden
+# Example Cloudflare Tunnel ingress for exposing the local Node.js server.
+# Copy to ~/.cloudflared/config.yml (Windows: %USERPROFILE%\.cloudflared\config.yml),
+# replace the hostname and credentials path, then start the named tunnel.
+# Socket.IO uses the same origin and is forwarded through this ingress.
+# 1) cloudflared tunnel login
+# 2) cloudflared tunnel create dream-garden          -> prints the tunnel UUID and writes <UUID>.json
+# 3) cloudflared tunnel route dns dream-garden dream-garden.your-domain.com
+# 4) cloudflared tunnel run dream-garden
+tunnel: dream-garden
+credentials-file: /home/YOU/.cloudflared/<TUNNEL-UUID>.json
+
+ingress:
+  - hostname: dream-garden.your-domain.com
+    service: http://localhost:3000      # WebSocket (Socket.IO) works through the tunnel by default
+  - service: http_status:404

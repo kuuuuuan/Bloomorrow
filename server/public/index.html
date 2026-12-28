@@ -1,0 +1,154 @@
+<!--
+  Project: Bloomorrow
+  File: server/public/index.html
+  Purpose: Defines the phone-sized application shell and its screen elements.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f1ec">
+  <title>Bloomorrow</title>
+  <link rel="icon" href="images/brand/logo.png">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/day-pages.css">
+  <link rel="stylesheet" href="css/night-pages.css">
+  <link rel="stylesheet" href="css/garden-shop.css">
+</head>
+<body>
+  <!-- One phone screen. Exactly one .page is visible; js/screens/page-navigation.js decides which. -->
+  <main id="phone" data-page="start">
+    <!-- Shared brand and settings controls. -->
+    <header id="top-bar">
+      <button id="btn-logo" aria-label="Home"><img src="images/brand/logo.png" alt=""></button>
+      <img id="wordmark" src="images/brand/wordmark.png" alt="Bloomorrow">
+      <button id="btn-settings" aria-label="Settings"><img src="images/icons/settings.svg" alt=""></button>
+    </header>
+
+    <!-- Initial splash and prototype login screens. -->
+    <section class="page" id="page-start">
+      <img class="big-logo" src="images/brand/logo.png" alt="">
+      <img class="big-wordmark" src="images/brand/wordmark.png" alt="Bloomorrow">
+      <p>Sleep tonight. Bloom tomorrow.</p>
+    </section>
+
+    <section class="page" id="page-login">
+      <img class="big-logo" src="images/brand/logo.png" alt="Bloomorrow">
+      <form id="login-form">
+        <label>Account <input id="login-account" autocomplete="off" maxlength="24"></label>
+        <label>Password <input id="login-password" type="password" autocomplete="off"></label>
+        <button class="pill">Login</button>
+      </form>
+    </section>
+
+    <!-- Home garden, shop, bedtime schedule, and mode controls. -->
+    <section class="page" id="page-home">
+      <div class="page-title"><h1>My Garden</h1><span id="streak" class="badge" hidden></span><button id="btn-shop" class="badge" aria-label="Garden shop"><span id="coins"></span></button></div>
+      <button id="home-scene" aria-label="Talk to Grandma"><canvas id="home-garden"></canvas></button>
+      <div id="shop" class="panel" hidden>
+        <div id="shop-tabs"></div>
+        <div id="shop-items"></div>
+        <div id="shop-foot"><button id="shop-close">Close</button><button id="shop-buy" class="pill">Buy</button></div>
+      </div>
+      <div id="home-controls" class="panel">
+        <button id="start-sleep" class="pill raised">Start Sleep</button>
+        <div class="time-field"><span class="label">BedTime</span>
+          <div class="time-box"><span id="home-bed"></span><span class="steps"><button data-step="bedtime" data-min="15" aria-label="Bedtime later"></button><button data-step="bedtime" data-min="-15" aria-label="Bedtime earlier"></button></span></div></div>
+        <div class="time-field"><span class="label">Wake-up Time</span>
+          <div class="time-box"><span id="home-wake"></span><span class="steps"><button data-step="wake_time" data-min="15" aria-label="Wake-up later"></button><button data-step="wake_time" data-min="-15" aria-label="Wake-up earlier"></button></span></div></div>
+        <span class="label mode-label">Mode</span>
+        <button class="mode" data-mode="regular"><img src="images/icons/regular-day.svg" alt="">Regular Day</button>
+        <button class="mode" data-mode="grandma"><img src="images/icons/grandma-day.svg" alt="">Grandma Day</button>
+      </div>
+    </section>
+
+    <!-- Discovered flower collection and selected-flower details. -->
+    <section class="page" id="page-collection">
+      <div id="tabs"><button data-tab="flowers">Flowers</button><button data-tab="vegetables">Vegetables</button><button data-tab="others">Others</button></div>
+      <div id="herbarium">
+        <div class="page-title"><h1>Herbarium</h1><span id="found"></span></div>
+        <div id="found-bar"><i></i></div>
+        <div id="flower-grid"></div>
+      </div>
+      <article id="flower-detail" class="panel"></article>
+    </section>
+
+    <!-- Night calendar and sleep overview. -->
+    <section class="page" id="page-garden">
+      <div class="panel" id="calendar">
+        <h1>Planting Calendar</h1>
+        <div class="calendar-head"><span id="calendar-month"></span><span id="calendar-blooms"></span></div>
+        <div id="calendar-days"></div>
+      </div>
+      <div class="panel" id="overview">
+        <div class="page-title"><h1>Overview</h1>
+          <span class="day-picker"><button id="day-before" aria-label="Previous night"></button><b id="overview-day"></b><button id="day-after" aria-label="Next night"></button></span></div>
+        <div id="overview-body"></div>
+      </div>
+    </section>
+
+    <!-- Bedtime to morning. data-state: waiting, planting, growing, crying, withered -->
+    <section class="page" id="page-night">
+      <div class="heading"><h1 id="night-title"></h1><p id="night-sub"></p></div>
+      <div id="night-symbol">
+        <img class="lock" src="images/icons/lock.png" alt="">
+        <div class="phone-to-dock" aria-hidden="true"></div>
+        <b id="countdown"></b>
+      </div>
+      <div id="night-scene"><canvas id="night-garden"></canvas><div class="plant-place"><canvas id="night-plant"></canvas></div></div>
+      <div id="night-foot">
+        <p id="night-alarm"><img src="images/icons/alarm.svg" alt="">Wake-up <span id="night-wake"></span></p>
+        <div class="advice" id="night-advice"><p data-grandma-line></p><img src="images/grandma/small.png" alt="Grandma"></div>
+        <button id="night-back" class="pill"></button>
+      </div>
+    </section>
+
+    <!-- Morning growth replay and completion summary. -->
+    <section class="page" id="page-wake-up">
+      <div id="wake-picture"><canvas id="wake-plant"></canvas><span id="wake-new" class="badge">NEW!</span></div>
+      <div id="wake-steps"><img src="images/growth/seed.png" alt="Seed"><i></i><img src="images/growth/sprout.png" alt="Sprout"><i></i><img id="wake-flower" alt="Flower"></div>
+      <div class="heading"><h1 id="wake-title"></h1><p id="wake-sub"></p></div>
+      <button id="add-to-garden" class="pill">add to garden</button>
+      <p id="wake-clock"><img src="images/icons/alarm.svg" alt=""><span></span></p>
+    </section>
+
+    <!-- Navigation between the three primary pages. -->
+    <nav id="tab-bar">
+      <button data-go="home"><img src="images/icons/home.svg" alt="">Home</button>
+      <button data-go="collection"><img src="images/icons/collection.svg" alt="">Collection</button>
+      <button data-go="garden"><img src="images/icons/garden.svg" alt="">Garden</button>
+    </nav>
+
+    <!-- Grandma's dialogue over the home page: reminders, good night, and the morning check. -->
+    <div id="grandma" hidden>
+      <b id="last-minute" hidden></b>
+      <img class="portrait" src="images/grandma/waving.webp" alt="Grandma waving">
+      <div class="speech"><b>Grandma</b><p data-grandma-line></p>
+        <div id="nap-length" hidden><span class="label">Nap Time:</span>
+          <div class="time-box"><span id="nap-minutes"></span><span class="steps"><button data-nap="1" aria-label="Longer nap"></button><button data-nap="-1" aria-label="Shorter nap"></button></span></div></div>
+      </div>
+      <div id="grandma-replies"></div>
+    </div>
+
+    <!-- Modal settings form and transient status message. -->
+    <div id="settings" hidden>
+      <form class="panel" id="settings-form">
+        <h1>Settings</h1>
+        <label>Name <input id="set-name" maxlength="24"></label>
+        <label>Bedtime <input id="set-bed" type="time" required></label>
+        <label>Wake-up <input id="set-wake" type="time" required></label>
+        <p>Time zone <span id="set-tz"></span></p>
+        <p>Phone dock <span id="set-dock"></span></p>
+        <div class="buttons"><button class="pill">Save</button><button type="button" class="pill quiet" id="settings-cancel">Cancel</button></div>
+        <button type="button" id="log-out">Log out</button>
+      </form>
+    </div>
+
+    <div id="toast" role="status" hidden></div>
+  </main>
+  <p id="rotate">Please turn your phone upright.</p>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
