@@ -22,6 +22,7 @@ companion, offers bedtime reminders and a morning recap.
 - [Use a phone as the dock display](#use-a-phone-as-the-dock-display)
 - [Sleep data and plant rules](#sleep-data-and-plant-rules)
 - [Night lifecycle and scenes](#night-lifecycle-and-scenes)
+- [Daytime naps](#daytime-naps)
 - [Database](#database)
 - [HTTP API and live updates](#http-api-and-live-updates)
 - [ESP32 / ESP8266 dock](#esp32--esp8266-dock)
@@ -45,11 +46,16 @@ companion, offers bedtime reminders and a morning recap.
 - Bloomorrow interface from Figma: home, collection, planting calendar with a sleep
   overview, and one night page for waiting, planting, growing, crying, and wilted.
 - Six flowers with bud, half-open, and open art.
+- Daytime naps of 5 to 60 minutes: a short nap that ends on time adds a dewdrop to
+  tonight's flower.
+- Bedtime rules: go to bed up to 2 hours early, get a one-minute last call 30 minutes
+  after bedtime, then planting closes for the night.
+- Coins for finished nights, a garden shop, and Grandma Day (50 coins) for a planned late night.
 
 ## Architecture and file guide
 
 ```text
-dream-garden/
+bloomorrow/
 ├─ README.md
 ├─ 專案架構.md                      Architecture notes in Traditional Chinese
 ├─ firmware/dream_dock/            Arduino firmware for ESP32 / ESP8266
@@ -59,13 +65,15 @@ dream-garden/
    ├─ database/
    │  ├─ schema.sql                Tables and constraints
    │  ├─ garden-database.js        Every read and write of SQLite
-   │  └─ reset-sample-data.js      Delete and recreate the sample database
+   │  ├─ reset-sample-data.js      Delete and recreate the sample database
+   │  └─ add-night.js              Add one past night
    ├─ tests/garden.test.js         Rules, time zones, and one full night
    ├─ cloudflared/                 Cloudflare Tunnel example
    └─ public/
       ├─ index.html                The page
-      ├─ css/                      base.css, day-pages.css, night-pages.css
+      ├─ css/                      base.css, day-pages.css, garden-shop.css, night-pages.css
       ├─ images/                   Art exported from Figma
+      │  ├─ garden/                Garden map (Tiled) and shop art
       │  ├─ growth/                Seed, soil, and bud / half / full heads of the growing plant
       │  └─ flowers/               small (calendar), medium (cards), large (details), locked
       ├─ js/
@@ -82,7 +90,9 @@ dream-garden/
       │  │  ├─ home-page.js, collection-page.js, garden-page.js
       │  │  ├─ night-page.js       Waiting, planting, growing, crying, wilted
       │  │  ├─ wake-up-page.js     Growth replay and Good Morning
-      │  │  ├─ grandma-dialog.js   Reminder, good night, and morning check
+      │  │  ├─ nap-alarm.js        Sound when a nap is over
+      │  │  ├─ garden-shop.js      Shop and the layered garden
+      │  │  ├─ grandma-dialog.js   Reminder, nap time, good night, and morning check
       │  │  └─ settings.js, short-message.js
       │  ├─ drawing/
       │  │  ├─ draw-plant.js, draw-night-plant.js, flower-images.js
@@ -93,7 +103,9 @@ dream-garden/
       └─ shared/                   Used by both the server and the browser
          ├─ sleep-to-plant.js      Sleep numbers -> plant appearance and flower species
          ├─ sleep-details.js       Sleep score and stages for the overview
-         ├─ plant-lifecycle.js     growing -> crying -> withered / complete
+         ├─ plant-lifecycle.js     When planting is open; growing -> crying -> withered / complete
+         ├─ nap-rules.js           Nap length, opening hours, and the dewdrop
+         ├─ shop-items.js          Shop items, prices, and coins
          └─ time-zone.js           Time-zone and night-boundary helpers
 ```
 
@@ -196,17 +208,19 @@ so an edit made in a database browser shows up the next time it runs.
 | Command | Result |
 |---|---|
 | `garden.dock()` / `garden.undock()` | Phone in / picked up (3-minute crying countdown) |
-| `garden.time("23:01")` / `garden.time(60)` / `garden.time("real")` | Jump forward / add minutes / real clock |
+| `garden.nap(20)` / `garden.napEnd()` | Start a daytime nap / get up |
+| `garden.wake()` | Jump to wake-up time and pick up the phone |
+| `garden.time("23:01")` / `garden.time(60)` / `garden.time("real")` | Jump forward (a time that has passed means the next day) / add minutes / real clock |
 | `garden.user({ bedtime: "23:00", wake: "07:15" })` | Change the schedule |
-| `garden.resetTonight()` | Remove tonight's plant |
+| `garden.resetTonight()` | Remove tonight's plant and today's nap, and refund Grandma Day |
 | `garden.show()` | Print the current state |
 | `garden.use("mock")` / `garden.use("database")` | Switch data source |
 | `garden.profile("excellent")` | Mock only: excellent, standard, poor, random |
 | `garden.saveNight("2026-12-20", { hours: 6, status: "withered" })` | Mock only: type a past night |
 | `garden.resetAll()` | Mock only: back to the starting sample data |
 
-In database mode, `dock`, `undock`, `wake`, `time`, `user`, and `resetTonight`
-change the real database and the shared server clock.
+In database mode, `dock`, `undock`, `wake`, `nap`, `napEnd`, `time`, `user`, and
+`resetTonight` change the real database and the shared server clock.
 
 ## Use a phone as the dock display
 
@@ -234,7 +248,7 @@ not select mock data.
 garden.time("23:00")    // Grandma starts the bedtime reminder on the phone
 garden.dock()           // Plant a seed (do not use with a connected ESP8266 switch)
 garden.undock()         // Make the plant cry (do not use with a connected ESP8266 switch)
-garden.wake()           // Fast-forward to wake-up
+garden.wake()           // Jump to wake-up and pick up the phone (with a connected switch: garden.time("07:00"), then lift the phone)
 garden.resetTonight()   // Remove tonight's plant and start the demonstration again
 ```
 
@@ -272,33 +286,71 @@ progress = (current time - planted time) / (wake time - planted time)
 0.7–1.0  flower opens
 ```
 
-At wake time, a successful plant is marked complete and its `growthBonus` is
+When the phone is picked up after wake time, a successful plant is marked complete and its `growthBonus` is
 added to the user's cumulative `growth_total`. It is stored but not shown in the
 current interface.
 
 ## Night lifecycle and scenes
 
-The night date is determined in the user's time zone. Local times before noon
-belong to the previous night's record.
+The night date is determined in the user's time zone. A new day starts at the
+user's wake-up time; earlier times belong to the previous night's record.
+
+The home button follows the time of day. With the default schedule (bed 23:00,
+wake 07:00):
+
+| Time | Button | Result |
+|---|---|---|
+| 07:00–15:00 | Take a Nap | Choose a nap; after today's nap it reads Not Bedtime Yet. |
+| 15:00–21:00 | Not Bedtime Yet | Planting is closed. |
+| 21:00–23:00 | Go to Bed Early | A seed can already be planted. |
+| 23:00–23:31 | Go to Sleep | Planting is open. Grandma Day extends this to wake-up time. |
+| After 23:31, or once a plant exists | See You Tomorrow | No more seeds tonight. |
+
+Grandma Day can be bought from wake-up time until 31 minutes after bedtime, as
+long as tonight has no plant.
 
 | Scene / status | Condition | Grandma / plant behavior |
 |---|---|---|
 | `idle` | Outside the bedtime reminder window and no plant is active | Daytime greeting. |
-| `remind` | Bedtime has passed, before wake time, and no phone is docked | Reminders repeat every 30 seconds; tone changes at 15 and 45 minutes late. |
+| `nap` | A daytime nap is running | Countdown, then Grandma wakes the user. |
+| `remind` | Up to 30 minutes past bedtime and no plant yet | **5 more minutes** snoozes for 5 minutes (30 seconds with `?demo`); tone changes at 5, 15, and 25 minutes late. |
+| `last-minute` | 30 to 31 minutes past bedtime | One-minute countdown; sleep or Grandma Day are still possible. |
+| `too-late` | 31 minutes past bedtime without Grandma Day | Grandma refuses to plant tonight. |
 | `planting` | First dock creates tonight's plant | Short browser-side seed-to-sprout animation. |
-| `growing` | Plant is active and phone is docked, before wake time | Plant grows according to elapsed time. |
+| `growing` | Plant is active and phone is docked | Plant grows according to elapsed time; after wake time it waits for the phone to be picked up. |
 | `crying` | Phone is removed while the plant is growing | Three-minute rescue window; docking again resumes growth. |
 | `withered` | The rescue window expires | Plant freezes at the pickup-time growth percentage. |
-| `complete` | Wake time is reached while the plant is growing | Growth reaches 100%, points are awarded, and the wake-up page replays the growth. |
+| `complete` | The phone is picked up after wake time | Growth reaches 100%, points are awarded, and the wake-up page replays the growth. |
 
 The server checks lifecycle transitions every two seconds. It must remain
 running for crying plants to wither and growing plants to complete, even if no
-browser tab is open. Taking the phone out at any point during active growth
-starts the crying state.
+browser tab is open. Taking the phone out before wake time
+starts the crying state. A phone left in the dock after wake time completes its
+plant at the next bedtime.
+
+## Daytime naps
+
+A nap grows no plant. It can only add a dewdrop to tonight's flower, and a long or
+late nap is never punished.
+
+| Rule | Value |
+|---|---|
+| When | From wake-up time until 8 hours before bedtime (07:00–15:00 by default), once a day |
+| Length | 5 to 60 minutes in steps of 5; starts at 20 |
+| Over 30 minutes | Grandma warns that the user may wake up groggy |
+| Dewdrop | Planned for 30 minutes or less, slept at least 5, and ended within 5 minutes after the alarm |
+
+Picking up the phone or pressing **I'm up!** ends the nap. The browser may not play
+the sound while the screen is off or another app is open, so set a phone alarm for
+real use. These values are in `server/public/shared/nap-rules.js`.
+
+The nap length and closing time follow common advice: 20 to 30 minutes, and not
+after 3 p.m. ([Mayo Clinic](https://www.mayoclinic.org/healthy-lifestyle/adult-health/in-depth/napping/art-20048319)).
+The 8-hour rule and the dewdrop are design choices, not research findings.
 
 ## Database
 
-`server/schema.sql` creates the schema automatically when the server opens the
+`server/database/schema.sql` creates the schema automatically when the server opens the
 database. All timestamps are UTC ISO-8601 strings; display and night-date
 calculations use each user's IANA time zone.
 
@@ -309,12 +361,21 @@ calculations use each user's IANA time zone.
 | `dock_events` | Dock/undock history grouped by night | `event`, `night_date`, `created_at` |
 | `sleep_sessions` | One set of simulated sleep metrics per night | `total_sleep_min`, `deep_pct`, `rem_pct`, `awakenings`, `sleep_start` |
 | `plants` | Plant lifecycle and derived traits | `status`, `growth_pct`, `traits` (JSON text) |
+| `garden_items` | Shop items a user owns, and Grandma Days | `item_id`, `price_paid`, `worn` |
+| `naps` | One daytime nap per day | `day`, `started_at`, `minutes`, `ended_at` |
 
 The seeded user is ID `1`; `?u=1` selects that user. This is a prototype
 convenience, not access control. A database browser such as
 [DB Browser for SQLite](https://sqlitebrowser.org/) can inspect or edit sample
 sleep metrics. Editing a session does not change the stored plant, but `garden.fetchNight()`
 always recalculates it from the current numbers.
+
+Add data from the `server` directory without resetting anything:
+
+```powershell
+# date, bedtime, hours, deep %, REM %, awakenings (always user 1)
+node database/add-night.js 2026-12-10 23:20 7.5 22 26 1
+```
 
 ## HTTP API and live updates
 
@@ -323,13 +384,16 @@ always recalculates it from the current numbers.
 | `POST` | `/api/dock` | Device endpoint. Requires `X-Device-Token` and JSON `{"docked": true}` or `{"docked": false}`. |
 | `GET` | `/api/plants?u=1` | Plant history for the collection and the calendar. |
 | `PATCH` | `/api/users/1` | Update `bedtime`, `wake_time`, and/or `name`. |
+| `POST` | `/api/shop` | Buy a shop item, or show one that is owned: `{"item": "house/blue"}`. |
+| `POST` | `/api/grandma-day` | Buy Grandma Day for tonight. |
+| `POST` | `/api/nap` | Start a nap with `{"minutes": 20}`, or end it with `{"end": true}`. |
 | `POST` | `/api/grandma` | Request a generated dialogue line; returns `line: null` without a key, or an error if the provider fails. |
 | `POST` | `/api/nfc` | Handles browser visits from an NFC-tag URL; only simulates a dock when configured. |
 | `GET` | `/api/nights?u=1` | Nights that have sleep data. |
 | `GET` | `/api/nights/2026-12-20?u=1` | One night with freshly calculated plant traits; read only. |
 | `POST` | `/api/console/clock` | Advance, set, or reset the server clock. |
 | `POST` | `/api/console/dock` | Dock or undock without hardware. |
-| `POST` | `/api/console/reset-tonight` | Remove tonight's plant and dock events. |
+| `POST` | `/api/console/reset-tonight` | Remove tonight's plant, dock events, and nap, and refund Grandma Day. |
 
 Socket.IO clients connect with a user ID query parameter and receive a `state`
 event immediately and whenever that user's state changes. The state includes
@@ -409,8 +473,9 @@ libraries automatically. No firmware source changes are needed.
 An HTTP `401` means the device token does not match the database. A
 `CONNECTION ERROR` usually means the IP address, Wi-Fi connection, server, or
 firewall needs checking. With a physical switch connected, use the actual
-switch to dock and undock; use console commands only for `garden.time()`,
-`garden.wake()`, and `garden.resetTonight()`. The device sends its actual
+switch to dock and undock; use console commands only for `garden.time()`
+and `garden.resetTonight()`. To finish a night, run `garden.time("07:00")` and lift
+the phone. The device sends its actual
 switch state every 60 seconds, so a console-simulated dock can be corrected
 back to undocked at the next heartbeat.
 
@@ -468,10 +533,10 @@ npm test
 ```
 
 Tests use Node's built-in test runner and cover metric thresholds, bedtime
-regularity around midnight, Taipei time-zone conversions, and the dock/cry/
-rescue/complete/wither lifecycle. The lifecycle test creates and removes its
+regularity around midnight, Taipei time-zone conversions, planting hours, naps,
+and the dock/cry/rescue/complete/wither lifecycle. All 12 tests should pass. The lifecycle test creates and removes its
 own temporary database. The full-night test docks at `2026-12-21T15:20:00Z`
-(23:20 in Taipei), within the 30-minute planting window.
+(23:20 in Taipei), while planting is open.
 
 ### Manual mock-mode walkthrough
 
@@ -479,18 +544,24 @@ Restart the server with `npm start`, open
 <http://localhost:3000/?data=mock>, press F12, and enter:
 
 ```javascript
-garden.time("23:00")    // Grandma appears; wait 30 seconds between reminders
-garden.dock()           // Plant even after staying up late
+garden.time("13:00")    // The button reads Take a Nap
+garden.nap(20)          // Start a 20-minute nap
+garden.time(20)         // Grandma wakes you up
+garden.napEnd()         // Get up: a dewdrop is saved; press Ok!
 
-garden.resetTonight()   // Remove tonight's plant and refund Grandma Day
-garden.time("23:10")    // Move to the next bedtime
+garden.time("23:00")    // Grandma's bedtime reminder
+garden.time("23:30")    // One-minute last call
+garden.dock()           // Plant a seed, then wait 3 seconds
+garden.wake()           // The flower opens with the dewdrop; press add to garden
+
+garden.time("23:10")    // The next night
 garden.dock()           // Plant a seed, then wait 3 seconds
 garden.undock()         // The plant cries and starts its 3-minute countdown
 garden.time(4)          // Advance 4 minutes; the plant withers
 ```
 
-For the Grandma Day flow, choose Grandma Day after six **5 more minutes**
-reminders, waiting 30 seconds after each reminder. The purchase costs 50 coins.
+To try Grandma Day, choose it in the bedtime reminder before the last call ends, or
+with the Mode button on the home page. It costs 50 coins.
 This walkthrough is local to that browser; mock data does not synchronize with
 another browser or a physical dock.
 
@@ -505,7 +576,8 @@ another browser or a physical dock.
 | Device cannot reach the server | Verify `DOCK_URL`, host firewall rules, port, and that the server is running. |
 | Grandma repeats local lines | No usable OpenAI configuration is available; local lines are expected fallback behavior. |
 | Console says commands are off | `CONSOLE_COMMANDS` (or the old `DEMO_MODE`) is `false`; restart the server after changing `.env`. |
-| NFC page opens but no plant appears | `NFC_DOCK_FALLBACK` must be `true`, and the visit must occur during the bedtime window for planting. |
+| NFC page opens but no plant appears | `NFC_DOCK_FALLBACK` must be `true`, and the visit must occur while planting is open. |
+| Grandma refuses all day | Check `garden.show()`: `bedtime` uses 24-hour time, so `12:00` is noon and midnight is `00:00`. |
 | Existing data disappeared after setup | `npm run reset-sample-data` intentionally deletes and recreates the selected SQLite database. |
 
 ## Assets and licensing
