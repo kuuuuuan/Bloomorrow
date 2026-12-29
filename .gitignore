@@ -6,3 +6,6 @@ server/*.db-shm
 firmware/dream_dock/secrets.h
 server/backup/
 commit.txt
+*.db
+*.db-shm
+*.db-wal
