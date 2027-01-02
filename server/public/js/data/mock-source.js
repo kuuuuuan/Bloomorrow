@@ -14,6 +14,9 @@ import { mapSleepToTraits, SLEEP_PROFILES, randomSleepProfile } from '../../shar
 import { gardenLook, priceToPay, slotOf, grandmaDayId, grandmaDayPrice } from '../../shared/shop-items.js';
 import { CRY_SECONDS, currentNight, plantingTime, statusAfterDock, changesAfterTime } from '../../shared/plant-lifecycle.js';
 import { checkNap, napDew, napRunning } from '../../shared/nap-rules.js';
+import { changeSetup, setupState, sourceAfterNight } from '../../shared/connections.js';
+import { WAITING, fromHealth, sleepFromAnswers } from '../../shared/morning-answers.js';
+import { adviceFacts } from '../../shared/sleep-advice.js';
 
 const KEY = 'dream-garden-mock';
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -70,7 +73,7 @@ export function createMockSource({ onState, onConnection }) {
     let total = 0;
     for (const p of Object.values(db.plants)) {
       if (db.sessions[p.night_date]) p.traits = traitsOf(p.night_date);
-      if (p.status === 'complete') total += p.traits.growthBonus;
+      if (p.status === 'complete' && db.sessions[p.night_date]?.source !== WAITING) total += p.traits.growthBonus;
     }
     user().growth_total = total;
   }
@@ -138,7 +141,11 @@ export function createMockSource({ onState, onConnection }) {
     let changed = false;
     for (const p of Object.values(db.plants)) {
       const next = changesAfterTime(p, user(), now());
-      if (next) { Object.assign(p, next); changed = true; }
+      if (!next) continue;
+      Object.assign(p, next);
+      changed = true;
+      const noWatch = sourceAfterNight(db.setup, next.status);
+      if (noWatch) db.sessions[p.night_date].source = noWatch;
     }
     if (changed) remap();
     return changed;
@@ -163,19 +170,23 @@ export function createMockSource({ onState, onConnection }) {
   function resetTonight() {
     delete db.plants[tonight()];
     delete db.naps?.[tonight()];
+    delete db.answers?.[tonight()];
+    if (!fromHealth(db.sessions[tonight()])) delete db.sessions[tonight()];
     db.items = (db.items ?? []).filter((r) => r.item_id !== grandmaDayId(tonight()));
     user().phone_docked = 0;
     remap();
   }
 
-  const plants = () => Object.values(db.plants).sort((a, b) => b.night_date.localeCompare(a.night_date));
+  const withSource = (p) => p && { ...p, sleep_source: db.sessions[p.night_date]?.source ?? null };
+  const plants = () => Object.values(db.plants).map(withSource).sort((a, b) => b.night_date.localeCompare(a.night_date));
 
   function state() {
     const night = tonight();
     return structuredClone({
-      user: user(), night, plant: db.plants[night] ?? null, session: db.sessions[night] ?? null, nap: db.naps?.[night] ?? null,
+      user: user(), night, plant: withSource(db.plants[night]) ?? null, session: db.sessions[night] ?? null, nap: db.naps?.[night] ?? null,
       garden: plants().filter((p) => p.night_date < night).slice(0, 2),
       device: { label: 'Console mock', lastSeenAt: iso(new Date()), online: true },
+      setup: setupState(db.setup, true),
       serverNow: iso(now()), clockOffsetMs: db.offsetMs, cryingSeconds: CRY_SECONDS,
       look: gardenLook(plants(), db.items ?? []),
     });
@@ -194,6 +205,16 @@ export function createMockSource({ onState, onConnection }) {
     const night = tonight();
     const price = grandmaDayPrice({ look: gardenLook(plants(), db.items), night, plant: db.plants[night], now: now(), user: user() });
     db.items.push({ item_id: grandmaDayId(night), price_paid: price, worn: 0 });
+  }
+
+  function saveSetup(patch) { db.setup = changeSetup(db.setup, patch); }
+
+  function answerMorning(night, answers) {
+    const plant = db.plants[night], session = db.sessions[night];
+    if (plant?.status !== 'complete' || session?.source !== WAITING) throw new Error('No sprout is waiting for answers');
+    Object.assign(session, sleepFromAnswers(answers, plant, user()));
+    (db.answers ??= {})[night] = { ...answers };
+    remap();
   }
 
   function startNap(minutes) {
@@ -225,7 +246,7 @@ export function createMockSource({ onState, onConnection }) {
     const session = db.sessions[date], plant = db.plants[date];
     if (!session) throw new Error(`no sleep data for ${date}`);
     return structuredClone({
-      night_date: date, session, traits: traitsOf(date),
+      night_date: date, session, answers: db.answers?.[date] ?? null, traits: traitsOf(date),
       status: plant?.status === 'withered' ? 'withered' : 'complete', growth_pct: plant?.growth_pct ?? 100,
     });
   }
@@ -250,6 +271,8 @@ export function createMockSource({ onState, onConnection }) {
     saveSettings: change(setUser),
     chooseItem: change(chooseItem),
     useGrandmaDay: change(useGrandmaDay),
+    saveSetup: change(saveSetup),
+    answerMorning: change(answerMorning),
     startNap: change(startNap),
     endNap: change(endNap),
     askGrandma: async (context) => {
@@ -259,6 +282,16 @@ export function createMockSource({ onState, onConnection }) {
       const { line } = await r.json();
       if (!line) throw new Error('no generated line');
       return line;
+    },
+    getAdvice: async (date) => {
+      const night = getNight(date), facts = JSON.stringify(adviceFacts(night));
+      if (db.advice?.[date]?.facts === facts) return db.advice[date].line;
+      const r = await fetch('/api/advice', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: night }), signal: AbortSignal.timeout(12000),
+      });
+      const { line } = await r.json();
+      if (line) { (db.advice ??= {})[date] = { facts, line }; save(); }
+      return line ?? null;
     },
     reportNfcVisit: async () => ({ docked: false }),
     setDock: change(setDock),

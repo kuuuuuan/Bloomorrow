@@ -21,6 +21,7 @@ import { updateGrandmaDialog } from './screens/grandma-dialog.js';
 import { showMessage } from './screens/short-message.js';
 import { drawGardenPages } from './screens/garden-shop.js';
 import './screens/settings.js';
+import { showConnectPage, showHealthPage, watchForFirstStart } from './screens/setup-pages.js';
 
 const FRAMES_PER_SECOND = 12;
 
@@ -38,10 +39,11 @@ function showFrame() {
 }
 
 // ---------- Page navigation and data subscriptions ----------
-startNavigation({ collection: showCollectionPage, garden: showGardenPage });
+startNavigation({ collection: showCollectionPage, garden: showGardenPage, connect: showConnectPage, health: showHealthPage });
 installConsoleCommands({ playNight: (night) => { goTo('home'); playNight(night); }, stopPlaying });
 
 onState((state) => {
+  watchForFirstStart(state.setup);
   if (watchForNewSeed(state, now())) goTo('home');            // the phone went into the dock: show the planting
   updateHomePage(state);
 });

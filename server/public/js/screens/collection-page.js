@@ -6,6 +6,7 @@
  */
 import { source, getState } from '../data/data-source.js';
 import { SPECIES, speciesOf } from '../../shared/sleep-to-plant.js';
+import { WAITING } from '../../shared/morning-answers.js';
 import { localParts } from '../../shared/time-zone.js';
 
 const $ = (id) => document.getElementById(id);
@@ -36,7 +37,7 @@ export async function showCollectionPage() {
   try { plants = await source.getPlants(); } catch { /* show an empty collection */ }
   found = {};
   for (const p of plants) {
-    if (p.status !== 'complete' || !p.traits) continue;
+    if (p.status !== 'complete' || !p.traits || p.sleep_source === WAITING) continue;
     const f = found[speciesOf(p.traits)] ??= { count: 0, first: p.completed_at };
     f.count++;
     if (p.completed_at < f.first) f.first = p.completed_at;

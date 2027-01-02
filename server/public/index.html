@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/day-pages.css">
   <link rel="stylesheet" href="css/night-pages.css">
   <link rel="stylesheet" href="css/garden-shop.css">
+  <link rel="stylesheet" href="css/setup-pages.css">
 </head>
 <body>
   <!-- One phone screen. Exactly one .page is visible; js/screens/page-navigation.js decides which. -->
@@ -45,6 +46,7 @@
     <!-- Home garden, shop, bedtime schedule, and mode controls. -->
     <section class="page" id="page-home">
       <div class="page-title"><h1>My Garden</h1><span id="streak" class="badge" hidden></span><button id="btn-shop" class="badge" aria-label="Garden shop"><span id="coins"></span></button></div>
+      <button id="btn-dock" aria-label="Dock not connected. Connect it" hidden><img src="images/icons/dock.svg" alt=""><i>!</i></button>
       <button id="home-scene" aria-label="Talk to Grandma"><canvas id="home-garden"></canvas></button>
       <div id="shop" class="panel" hidden>
         <div id="shop-tabs"></div>
@@ -109,15 +111,106 @@
       <div id="wake-picture"><canvas id="wake-plant"></canvas><span id="wake-new" class="badge">NEW!</span></div>
       <div id="wake-steps"><img src="images/growth/seed.png" alt="Seed"><i></i><img src="images/growth/sprout.png" alt="Sprout"><i></i><img id="wake-flower" alt="Flower"></div>
       <div class="heading"><h1 id="wake-title"></h1><p id="wake-sub"></p></div>
+      <form id="morning-form"><div id="morning-questions"></div><button id="grow-flower" class="pill" disabled>Grow my flower</button></form>
       <button id="add-to-garden" class="pill">add to garden</button>
       <p id="wake-clock"><img src="images/icons/alarm.svg" alt=""><span></span></p>
     </section>
 
+    <!-- Dock connection. data-step: guide, form, working, done, failed -->
+    <section class="page setup-page" id="page-connect">
+      <div class="setup-head"><button class="back" aria-label="Back"></button><h1 id="connect-title"></h1></div>
+
+      <div class="step" data-for="guide">
+        <div class="setup-art"><img src="images/icons/dock.svg" alt=""><i></i><i></i><i></i><img src="images/icons/wifi.svg" alt=""></div>
+        <ol class="panel setup-list">
+          <li><img src="images/icons/plug.svg" alt=""><div><b>Plug in the dock</b><p>Place it by your bed. The light blinks when it is ready.</p></div></li>
+          <li><img src="images/icons/bluetooth.svg" alt=""><div><b>Turn on Bluetooth</b><p>Keep your phone within 1 meter. The app finds the dock.</p></div></li>
+          <li><img src="images/icons/wifi.svg" alt=""><div><b>Share your Wi-Fi</b><p>Your phone sends the Wi-Fi name and password to the dock. Use a 2.4 GHz network.</p></div></li>
+          <li><img src="images/icons/dock.svg" alt=""><div><b>Done, just once</b><p>After this the dock goes online by itself every night.</p></div></li>
+        </ol>
+        <button class="pill" data-step-to="form">Find my dock</button>
+        <button class="link" data-leave>Later</button>
+      </div>
+
+      <form class="step" data-for="form" id="connect-form">
+        <div class="panel setup-card" id="nearby"><img src="images/icons/bluetooth.svg" alt=""><div><b id="nearby-name"></b><p id="nearby-text"></p></div></div>
+        <div class="panel setup-fields">
+          <label>Dock ID <input id="dock-id" autocomplete="off" autocapitalize="characters" maxlength="8" placeholder="BLM-0000" required></label>
+          <p>Filled in when the dock is found. It is also printed under the dock.</p>
+          <label>Wi-Fi name <input id="wifi-name" autocomplete="off" maxlength="32" required></label>
+          <label>Wi-Fi password <input id="wifi-password" type="password" autocomplete="off" minlength="8" maxlength="63" required></label>
+          <p>2.4 GHz only. The password goes to the dock and is not saved in the app.</p>
+        </div>
+        <button class="pill">Connect</button>
+      </form>
+
+      <div class="step" data-for="working">
+        <div class="setup-art moving"><img src="images/icons/dock.svg" alt=""><i></i><i></i><i></i><img src="images/icons/wifi.svg" alt=""></div>
+        <ol class="panel setup-list" id="connect-progress"><li>Dock found</li><li>Wi-Fi sent to the dock</li><li>Dock is online</li><li>Linked to your garden</li></ol>
+      </div>
+
+      <div class="step" data-for="done">
+        <div class="setup-art"><img src="images/icons/dock.svg" alt=""></div>
+        <dl class="panel setup-facts"><dt>Status</dt><dd class="ok">Connected</dd><dt>Dock ID</dt><dd id="done-id"></dd><dt>Wi-Fi</dt><dd id="done-wifi"></dd></dl>
+        <p class="setup-note">Put your phone in the dock at bedtime, and Grandma will plant the seed.</p>
+        <button class="pill" data-leave>Done</button>
+        <button class="link" data-step-to="guide">Set up again</button>
+      </div>
+
+      <div class="step" data-for="failed">
+        <div class="setup-art"><img src="images/icons/dock.svg" alt=""><i class="cut">x</i><img src="images/icons/wifi.svg" alt=""></div>
+        <ul class="panel setup-list">
+          <li><div><b>Check the password</b><p>Capital letters matter.</p></div></li>
+          <li><div><b>Use 2.4 GHz Wi-Fi</b><p>The dock cannot join a 5 GHz network.</p></div></li>
+          <li><div><b>Move the dock closer</b><p>Try it next to your router first.</p></div></li>
+        </ul>
+        <button class="pill" data-step-to="form">Try again</button>
+        <button class="link" data-leave>Later</button>
+      </div>
+    </section>
+
+    <!-- Apple Health permission. data-step: ask, on, off -->
+    <section class="page setup-page" id="page-health">
+      <div class="setup-head"><button class="back" aria-label="Back"></button><h1 id="health-title"></h1></div>
+      <div class="setup-art"><img src="images/icons/watch.svg" alt="Apple Watch"><i></i><i></i><i></i><img src="images/icons/health.svg" alt="Apple Health" id="health-from"><i></i><i></i><i></i><img src="images/growth/sprout.png" alt="Plant"></div>
+
+      <div class="step" data-for="ask">
+        <p class="setup-note">Your Apple Watch records your sleep. Bloomorrow reads it from Apple Health to grow your flower.</p>
+        <dl class="panel setup-facts"><dt>Time asleep</dt><dd>Garden growth</dd><dt>Deep sleep</dt><dd>Stem height</dd><dt>Night waking</dt><dd>Leaves</dd><dt>REM sleep</dt><dd>Flower</dd></dl>
+        <button class="pill" id="health-ask">Connect Apple Health</button>
+        <button class="link" id="health-none">I don't have a watch</button>
+      </div>
+
+      <div class="step" data-for="on">
+        <dl class="panel setup-facts"><dt>Apple Health</dt><dd class="ok">Connected</dd><dt>Data from</dt><dd>Apple Watch</dd><dt>Reads</dt><dd>Sleep only</dd></dl>
+        <p class="setup-note">Numbers with <img src="images/icons/health.svg" alt="a heart"> in your garden come from Apple Health.</p>
+        <button class="pill" data-leave>Done</button>
+        <button class="link" id="health-stop">Stop using Apple Health</button>
+      </div>
+
+      <div class="step" data-for="off">
+        <p class="setup-note">No watch? No problem. Your plant stays a sprout until you wake up. Then answer three questions, and it blooms.</p>
+        <dl class="panel setup-facts"><dt>Time in dock</dt><dd>Garden growth</dd><dt>Body feeling</dt><dd>Stem height</dd><dt>Night waking</dt><dd>Leaves</dd><dt>Dreams</dt><dd>Flower</dd></dl>
+        <button class="pill" data-leave>Done</button>
+        <button class="link" data-step-to="ask">Connect Apple Health</button>
+      </div>
+
+      <div id="health-sheet" hidden>
+        <div class="panel" role="dialog" aria-label="Health access">
+          <img src="images/icons/health.svg" alt="">
+          <h2>Health Access</h2>
+          <p>Bloomorrow would like to read your sleep data. It cannot change anything in Apple Health.</p>
+          <label>Sleep <input type="checkbox" role="switch" id="health-sleep"></label>
+          <div class="buttons"><button type="button" class="pill quiet" id="health-deny">Don't Allow</button><button type="button" class="pill" id="health-allow" disabled>Allow</button></div>
+        </div>
+      </div>
+    </section>
+
     <!-- Navigation between the three primary pages. -->
     <nav id="tab-bar">
-      <button data-go="home"><img src="images/icons/home.svg" alt="">Home</button>
-      <button data-go="collection"><img src="images/icons/collection.svg" alt="">Collection</button>
-      <button data-go="garden"><img src="images/icons/garden.svg" alt="">Garden</button>
+      <button data-go="home"><img src="images/icons/home.svg" alt=""><span>Home</span></button>
+      <button data-go="collection"><img src="images/icons/collection.svg" alt=""><span>Collection</span></button>
+      <button data-go="garden"><img src="images/icons/garden.svg" alt=""><span>Garden</span></button>
     </nav>
 
     <!-- Grandma's dialogue over the home page: reminders, good night, and the morning check. -->
@@ -139,7 +232,8 @@
         <label>Bedtime <input id="set-bed" type="time" required></label>
         <label>Wake-up <input id="set-wake" type="time" required></label>
         <p>Time zone <span id="set-tz"></span></p>
-        <p>Phone dock <span id="set-dock"></span></p>
+        <button type="button" class="row" data-open="connect"><img src="images/icons/dock.svg" alt="">Phone dock <span id="set-dock"></span></button>
+        <button type="button" class="row" data-open="health"><img src="images/icons/health.svg" alt="">Apple Health <span id="set-health"></span></button>
         <div class="buttons"><button class="pill">Save</button><button type="button" class="pill quiet" id="settings-cancel">Cancel</button></div>
         <button type="button" id="log-out">Log out</button>
       </form>

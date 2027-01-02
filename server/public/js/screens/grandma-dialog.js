@@ -95,7 +95,11 @@ export function chat() {
 }
 
 /** traits: the plant that was just added, for a line about last night. */
-export function morningCheck(traits) {
+export function morningCheck(traits, answered = false) {
+  if (answered) {                                // no watch: she already asked before the flower grew
+    sayText('Thank you for telling me, dear. Your flower is in the garden now. See you tonight!');
+    return show('morning', [['Ok!']], 'happy');
+  }
   sayText('Morning kid! How was your night last night?\nDid you sleep well?');
   show('morning', [
     ['Very well!', () => { say('morning', { traits }, 'Good to hear that!\n'); show('morning', [['Ok!']], 'happy'); }],

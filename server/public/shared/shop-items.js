@@ -9,6 +9,7 @@
 import { addDays } from './time-zone.js';
 import { plantingTime } from './plant-lifecycle.js';
 import { speciesOf } from './sleep-to-plant.js';
+import { WAITING } from './morning-answers.js';
 
 // crop: the part of the picture shown on the shop card [x, y, width, height]
 export const SLOTS = {
@@ -65,7 +66,7 @@ export function gardenLook(plants, rows) {
     owned: SHOP_ITEMS.filter((i) => i.price === 0 || rows.some((r) => r.item_id === i.id)).map((i) => i.id),
     wearing,
     grandmaDays: rows.filter((r) => r.item_id.startsWith('day/')).map((r) => r.item_id.slice(4)),
-    flowers: plants.filter((p) => p.status === 'complete' && p.traits)
+    flowers: plants.filter((p) => p.status === 'complete' && p.traits && p.sleep_source !== WAITING)
       .sort((a, b) => a.night_date.localeCompare(b.night_date)).slice(-FLOWER_PLACES).map((p) => speciesOf(p.traits)),
   };
 }

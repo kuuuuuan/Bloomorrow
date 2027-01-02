@@ -50,3 +50,24 @@ export async function writeGrandmaLine({ scene, minutesLate, traits, recent, nam
   if (!line) throw new Error('empty');
   return line;
 }
+
+// ---------- Grandma's Advice in the Garden overview ----------
+const ADVICE_MAX = 220;          // longer text does not fit the orange box
+/** Two short sentences about one night. facts: adviceFacts() from shared/sleep-advice.js. */
+export async function writeAdvice(facts) {
+  const r = await openai.responses.create({
+    model: GRANDMA_MODEL,
+    reasoning: { effort: 'none' },
+    instructions:
+      'You are Grandma, a warm, slightly bossy grandmother who lives in a cozy pixel-art Bloomorrow app where good sleep grows a flower. ' +
+      'Write advice about one past night in ONE or TWO short English sentences, at most 30 words in total. No emoji, no quotation marks. ' +
+      'First mention ONE fact from the input in plain words, then give the advice in "tip" in your own words. ' +
+      'Keep the meaning of "tip". Do not add other advice, other numbers, medicine, or health claims. ' +
+      'If "topic" is "good", praise them. If it is "wilted", comfort them: the phone stayed out of the dock and the plant wilted.',
+    input: JSON.stringify(facts),
+    max_output_tokens: 160,
+  });
+  const line = (r.output_text || '').trim().replace(/^["']|["']$/g, '');
+  if (!line || line.length > ADVICE_MAX) throw new Error(line ? 'advice is too long' : 'empty');
+  return line;
+}

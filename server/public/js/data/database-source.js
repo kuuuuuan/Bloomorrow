@@ -41,12 +41,15 @@ export function createDatabaseSource({ userId, onState, onConnection }) {
     chooseItem: (item) => post('/api/shop', { item }),
     startNap: (minutes) => post('/api/nap', { minutes }),
     endNap: () => post('/api/nap', { end: true }),
+    saveSetup: (patch) => post('/api/setup', patch),
+    answerMorning: (night, answers) => post('/api/morning-answers', { night, answers }),
     useGrandmaDay: () => post('/api/grandma-day'),
     askGrandma: async (context) => {
       const { line } = await post('/api/grandma', context, 9000);
       if (!line) throw new Error('no generated line');
       return line;
     },
+    getAdvice: async (night) => (await post('/api/advice', { night }, 12000)).line,
     reportNfcVisit: () => post('/api/nfc'),
     setDock: (docked) => post('/api/console/dock', { docked }),
     moveClock: (change) => post('/api/console/clock', change),

@@ -40,7 +40,8 @@ export function drawNightPage(screen, { user }) {
   const text = TEXT[name];
   setText('night-title', name === 'growing' && screen.ready ? 'Good morning!' : screen.over ? 'Wake up!' : text.title);
   let sub = text.sub;
-  if (name === 'growing') sub = screen.ready ? 'Pick up your phone to see your flower' : `${Math.round(screen.t * 100)}% grown`;
+  if (name === 'growing') sub = screen.ready ? `Pick up your phone to see your ${screen.noWatch ? 'sprout' : 'flower'}` : `${Math.round(screen.t * 100)}% grown`;
+  if (name === 'growing' && screen.noWatch && !screen.ready) sub = 'Your sprout will bloom in the morning';
   if (name === 'waiting' && screen.minutesLate >= 1) sub = `${screen.minutesLate} min past bedtime`;
   if (name === 'waiting' && screen.name === 'last-minute') sub = `Last chance! ${screen.left} seconds left`;
   if (screen.over) { sub = 'Pick up your phone'; ringAlarm(); }

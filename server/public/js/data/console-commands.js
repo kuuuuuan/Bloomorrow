@@ -9,6 +9,7 @@
 import { source, getState, now, DATA_MODE } from './data-source.js';
 import { localHHMM, wakeAt } from '../../shared/time-zone.js';
 import { plantingTime } from '../../shared/plant-lifecycle.js';
+import { WAITING } from '../../shared/morning-answers.js';
 
 const HELP = {
   both: [
@@ -21,6 +22,11 @@ const HELP = {
     ['garden.wake()', "jump to the wake-up time and pick up the phone"],
     ['garden.time("23:01")  .time(60)  .time("real")', 'jump forward to a time / add minutes / real clock'],
     ['garden.user({ bedtime: "23:00", wake: "07:15" })', 'change the schedule'],
+    ['garden.device("off")  .device("on")', 'dock not connected / connected (everything starts connected)'],
+    ['garden.device("fail")', 'dock not connected, and the next try to connect fails once'],
+    ['garden.device("real")', 'follow the real ESP32/ESP8266: not connected after 2.5 minutes without a signal'],
+    ['garden.health("off")  .health("on")', 'no watch: questions in the morning / sleep from Apple Health'],
+    ['garden.firstTime()', 'first start: log in, connect the dock, allow Apple Health'],
     ['garden.resetTonight()', "remove tonight's plant"],
     ['garden.show()', 'current state'],
     ['garden.use("mock")  garden.use("database")', 'switch data source (reloads the page)'],
@@ -43,6 +49,7 @@ export function installConsoleCommands({ playNight, stopPlaying }) {
     console.table({
       data: DATA_MODE,
       clock: `${localHHMM(now(), s.user.timezone)} (night ${s.night})`, bedtime: s.user.bedtime, wake: s.user.wake_time,
+      dock: s.setup.dockConnected ? 'connected' : 'not connected', appleHealth: s.setup.health,
       phone: s.user.phone_docked ? 'in dock' : 'out', plant: s.plant?.status ?? 'not planted',
       sleep: s.session ? `${(s.session.total_sleep_min / 60).toFixed(1)} h, deep ${s.session.deep_pct}%, REM ${s.session.rem_pct}%, wake-ups ${s.session.awakenings}` : '-',
       traits: t ? `stem ${t.stemCm} cm, ${t.leafCount} leaves, ${t.flowerType}, ${t.symmetry}, ${t.flowerColor}` : '-',
@@ -77,7 +84,9 @@ export function installConsoleCommands({ playNight, stopPlaying }) {
       const latest = async () => (await source.listNights()).find((n) => n.night_date < getState()?.night)?.night_date;
       const night = date ?? await latest();
       if (!night) throw new Error('there is no past night yet');
-      playNight(await source.getNight(night));
+      const data = await source.getNight(night);
+      if (data.session.source === WAITING) throw new Error(`${night} still waits for the morning answers`);
+      playNight(data);
     }),
 
     live: command(() => stopPlaying()),
@@ -99,6 +108,9 @@ export function installConsoleCommands({ playNight, stopPlaying }) {
 
     time: tonight(moveTo),
     user: command(({ wake, ...patch }) => source.saveSettings({ ...patch, ...(wake ? { wake_time: wake } : {}) })),
+    device: command((dock) => source.saveSetup({ dock: dock ?? '' })),
+    health: command((health) => source.saveSetup({ health: health ?? '' })),
+    firstTime: command(() => source.saveSetup({ dock: 'off', health: 'ask' })),
     resetTonight: tonight(() => source.resetTonight()),
     use(mode) {
       if (!['mock', 'database'].includes(mode)) return console.warn('garden: use "mock" or "database"');

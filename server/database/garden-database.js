@@ -15,6 +15,8 @@ import { mapSleepToTraits, randomSleepProfile } from '../public/shared/sleep-to-
 import { gardenLook, priceToPay, slotOf, grandmaDayId, grandmaDayPrice } from '../public/shared/shop-items.js';
 import { CRY_SECONDS, currentNight, plantingTime, statusAfterDock, changesAfterTime } from '../public/shared/plant-lifecycle.js';
 import { checkNap, napDew, napRunning } from '../public/shared/nap-rules.js';
+import { changeSetup, setupState, sourceAfterNight } from '../public/shared/connections.js';
+import { WAITING, fromHealth, sleepFromAnswers } from '../public/shared/morning-answers.js';
 
 // ---------- Database setup and shared domain constants ----------
 export const DEVICE_ONLINE_MS = 150e3;    // heartbeat every 60 s -> online if seen in the last 2.5 min
@@ -36,6 +38,9 @@ export function createClock() {
 }
 
 export function createGardenDatabase(db, clock) {
+  // sleep_source tells the screens when a plant still waits for the morning answers.
+  const PLANTS = `SELECT p.*, s.source AS sleep_source FROM plants p
+                  LEFT JOIN sleep_sessions s ON s.user_id = p.user_id AND s.night_date = p.night_date`;
   // Reuse prepared statements for the most frequent entity lookups and writes.
   const q = {
     user:        db.prepare('SELECT * FROM users WHERE id = ?'),
@@ -43,9 +48,15 @@ export function createGardenDatabase(db, clock) {
     consoleDevice:  db.prepare('SELECT * FROM devices WHERE user_id = ? AND is_demo = 1'),
     realDevice:  db.prepare('SELECT * FROM devices WHERE user_id = ? AND is_demo = 0 ORDER BY last_seen_at DESC LIMIT 1'),
     seen:        db.prepare('UPDATE devices SET last_seen_at = ? WHERE id = ?'),
-    plant:       db.prepare('SELECT * FROM plants WHERE user_id = ? AND night_date = ?'),
+    plant:       db.prepare(`${PLANTS} WHERE p.user_id = ? AND p.night_date = ?`),
     nap:         db.prepare('SELECT * FROM naps WHERE user_id = ? AND day = ?'),
     session:     db.prepare('SELECT * FROM sleep_sessions WHERE user_id = ? AND night_date = ?'),
+    setup:       db.prepare('SELECT * FROM connections WHERE user_id = ?'),
+    answers:     db.prepare('SELECT dreams, waking, body FROM morning_answers WHERE user_id = ? AND night_date = ?'),
+    advice:      db.prepare('SELECT facts, line FROM advice WHERE user_id = ? AND night_date = ?'),
+    saveAdvice:  db.prepare('INSERT OR REPLACE INTO advice (user_id, night_date, facts, line) VALUES (?, ?, ?, ?)'),
+    source:      db.prepare('UPDATE sleep_sessions SET source = ? WHERE user_id = ? AND night_date = ?'),
+    bonus:       db.prepare('UPDATE users SET growth_total = MAX(0, growth_total + ?) WHERE id = ?'),
     firstDock:   db.prepare(`SELECT created_at FROM dock_events WHERE user_id = ? AND night_date = ? AND event = 'dock'
                              ORDER BY created_at LIMIT 1`),
     event:       db.prepare('INSERT INTO dock_events (user_id, device_id, event, night_date, created_at) VALUES (?, ?, ?, ?, ?)'),
@@ -140,10 +151,10 @@ export function createGardenDatabase(db, clock) {
       db.transaction(() => {
         db.prepare('UPDATE plants SET status = ?, growth_pct = ?, completed_at = ? WHERE id = ?')
           .run(next.status, next.growth_pct, next.completed_at, p.id);
-        if (next.status === 'complete') {
-          const bonus = JSON.parse(p.traits || '{}').growthBonus ?? 0;
-          db.prepare('UPDATE users SET growth_total = growth_total + ? WHERE id = ?').run(bonus, p.user_id);
-        }
+        const noWatch = sourceAfterNight(q.setup.get(p.user_id), next.status);
+        if (noWatch) q.source.run(noWatch, p.user_id, p.night_date);
+        // Without a watch the bonus is added together with the morning answers.
+        if (next.status === 'complete' && !noWatch) q.bonus.run(JSON.parse(p.traits || '{}').growthBonus ?? 0, p.user_id);
       })();
       changed.add(p.user_id);
     }
@@ -156,8 +167,9 @@ export function createGardenDatabase(db, clock) {
     if (!user) return null;
     const night = nightNow(user);
     const dev = q.realDevice.get(userId);
-    const garden = db.prepare(`SELECT * FROM plants WHERE user_id = ? AND night_date < ?
-                               ORDER BY night_date DESC LIMIT 2`).all(userId, night).map(parse);
+    const online = !!dev?.last_seen_at && Date.now() - Date.parse(dev.last_seen_at) < DEVICE_ONLINE_MS;
+    const garden = db.prepare(`${PLANTS} WHERE p.user_id = ? AND p.night_date < ?
+                               ORDER BY p.night_date DESC LIMIT 2`).all(userId, night).map(parse);
     return {
       user,
       night,
@@ -168,8 +180,9 @@ export function createGardenDatabase(db, clock) {
       device: dev ? {
         label: dev.label,
         lastSeenAt: dev.last_seen_at,
-        online: !!dev.last_seen_at && Date.now() - Date.parse(dev.last_seen_at) < DEVICE_ONLINE_MS,
+        online,
       } : null,
+      setup: setupState(q.setup.get(userId), online),
       serverNow: iso(now),
       clockOffsetMs: clock.offsetMs,
       cryingSeconds: CRY_SECONDS,
@@ -210,8 +223,32 @@ export function createGardenDatabase(db, clock) {
     if (napRunning(nap, now)) db.prepare('UPDATE naps SET ended_at = ? WHERE user_id = ? AND day = ?').run(iso(now), userId, nap.day);
   }
 
+  // ---------- Connections and mornings without a watch ----------
+  function saveSetup(userId, patch) {
+    const s = changeSetup(q.setup.get(userId), patch);
+    db.prepare('INSERT OR REPLACE INTO connections (user_id, dock, health, dock_id, wifi_name) VALUES (?, ?, ?, ?, ?)')
+      .run(userId, s.dock, s.health, s.dock_id, s.wifi_name);
+  }
+
+  /** The answers decide how the waiting sprout grows. */
+  function answerMorning(userId, night, answers) {
+    const user = q.user.get(userId), plant = q.plant.get(userId, night);
+    if (plant?.status !== 'complete' || plant.sleep_source !== WAITING) throw new Error('No sprout is waiting for answers');
+    const s = sleepFromAnswers(answers, plant, user);
+    db.transaction(() => {
+      db.prepare('INSERT OR REPLACE INTO morning_answers (user_id, night_date, dreams, waking, body) VALUES (?, ?, ?, ?, ?)')
+        .run(userId, night, answers.dreams, answers.waking, answers.body);
+      db.prepare(`UPDATE sleep_sessions SET sleep_end = ?, total_sleep_min = ?, deep_pct = ?, rem_pct = ?, awakenings = ?, source = ?
+                  WHERE user_id = ? AND night_date = ?`)
+        .run(s.sleep_end, s.total_sleep_min, s.deep_pct, s.rem_pct, s.awakenings, s.source, userId, night);
+      const traits = computeTraits(user, night);
+      db.prepare('UPDATE plants SET traits = ? WHERE id = ?').run(JSON.stringify(traits), plant.id);
+      q.bonus.run(traits.growthBonus, userId);
+    })();
+  }
+
   function allPlants(userId) {
-    return db.prepare('SELECT * FROM plants WHERE user_id = ? ORDER BY night_date DESC').all(userId).map(parse);
+    return db.prepare(`${PLANTS} WHERE p.user_id = ? ORDER BY p.night_date DESC`).all(userId).map(parse);
   }
 
   // ---------- Past nights for the console commands ----------
@@ -229,9 +266,16 @@ export function createGardenDatabase(db, clock) {
     if (!session) return null;
     const plant = q.plant.get(userId, night);
     return {
-      night_date: night, session, traits: computeTraits(user, night),
+      night_date: night, session, answers: q.answers.get(userId, night) ?? null, traits: computeTraits(user, night),
       status: plant?.status === 'withered' ? 'withered' : 'complete', growth_pct: plant?.growth_pct ?? 100,
     };
+  }
+
+  // ---------- Grandma's Advice ----------
+  /** The saved AI line of a night, or null when there is none or the night changed since. */
+  function savedAdvice(userId, night, facts) {
+    const row = q.advice.get(userId, night);
+    return row?.facts === facts ? row.line : null;
   }
 
   // ---------- User-facing reads and settings ----------
@@ -261,10 +305,9 @@ export function createGardenDatabase(db, clock) {
     const night = nightNow(user);
     db.transaction(() => {
       const plant = q.plant.get(user.id, night);
-      if (plant?.status === 'complete') {
-        const bonus = JSON.parse(plant.traits || '{}').growthBonus ?? 0;
-        db.prepare('UPDATE users SET growth_total = MAX(0, growth_total - ?) WHERE id = ?').run(bonus, user.id);
-      }
+      if (plant?.status === 'complete' && plant.sleep_source !== WAITING) q.bonus.run(-(JSON.parse(plant.traits || '{}').growthBonus ?? 0), user.id);
+      if (!fromHealth(q.session.get(user.id, night))) db.prepare('DELETE FROM sleep_sessions WHERE user_id = ? AND night_date = ?').run(user.id, night);
+      db.prepare('DELETE FROM morning_answers WHERE user_id = ? AND night_date = ?').run(user.id, night);
       db.prepare('DELETE FROM plants WHERE user_id = ? AND night_date = ?').run(user.id, night);
       db.prepare('DELETE FROM dock_events WHERE user_id = ? AND night_date = ?').run(user.id, night);
       db.prepare('DELETE FROM garden_items WHERE user_id = ? AND item_id = ?').run(user.id, grandmaDayId(night));
@@ -275,7 +318,8 @@ export function createGardenDatabase(db, clock) {
 
   return {
     q, applyDock, tick, getState, allPlants, updateSettings, computeTraits,
-    dockWithoutDevice, resetTonight, listNights, getNight, chooseItem, useGrandmaDay, startNap, endNap,
+    dockWithoutDevice, resetTonight, listNights, getNight, chooseItem, useGrandmaDay, startNap, endNap, saveSetup, answerMorning, savedAdvice,
+    saveAdvice: (userId, night, facts, line) => q.saveAdvice.run(userId, night, facts, line),
     touchDevice: (dev) => q.seen.run(iso(new Date()), dev.id),
     findDevice: (token) => (token ? q.device.get(token) : undefined),
   };

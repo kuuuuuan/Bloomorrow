@@ -9,6 +9,7 @@ import { startSleep, chat, offerGrandmaDay } from './grandma-dialog.js';
 import { plantingTime } from '../../shared/plant-lifecycle.js';
 import { canNap } from '../../shared/nap-rules.js';
 import { showMessage } from './short-message.js';
+import { goTo } from './page-navigation.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,7 +31,8 @@ function streakLength(plants, tonight) {
 let streakFor = '';
 
 // ---------- Refresh the home screen from the latest state ----------
-export function updateHomePage({ user, night, plant, look }) {
+export function updateHomePage({ user, night, plant, look, setup }) {
+  $('btn-dock').hidden = setup.dockConnected;
   const mode = look.grandmaDays.includes(night) ? 'grandma' : 'regular';
   document.querySelectorAll('.mode').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === mode));
   $('home-bed').textContent = clock12(user.bedtime);
@@ -57,6 +59,7 @@ export function updateSleepButton({ user, night, plant, look, nap }, now) {
 
 $('start-sleep').addEventListener('click', startSleep);
 $('home-scene').addEventListener('click', chat);
+$('btn-dock').addEventListener('click', () => goTo('connect'));
 document.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', async () => {
   const user = getState()?.user;
   if (!user) return;

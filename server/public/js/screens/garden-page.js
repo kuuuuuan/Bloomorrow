@@ -5,8 +5,10 @@
  * A plant is shown on the evening its night started (night_date).
  */
 import { source, getState } from '../data/data-source.js';
-import { SPECIES, speciesOf, grades } from '../../shared/sleep-to-plant.js';
+import { SPECIES, speciesOf } from '../../shared/sleep-to-plant.js';
 import { sleepScore, scoreLabel, stageMinutes, stageTimeline } from '../../shared/sleep-details.js';
+import { WAITING, QUESTIONS, answerLabel, fromHealth } from '../../shared/morning-answers.js';
+import { ADVICE, adviceTopic } from '../../shared/sleep-advice.js';
 import { addDays, localHHMM } from '../../shared/time-zone.js';
 import { clock12 } from './home-page.js';
 import { showMessage } from './short-message.js';
@@ -14,15 +16,10 @@ import { showMessage } from './short-message.js';
 const $ = (id) => document.getElementById(id);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const STAGES = [['awake', 'Awake'], ['rem', 'REM Sleep'], ['light', 'Light Sleep'], ['deep', 'Deep Sleep']];
-const ADVICE = {                 // the weakest sleep rule decides the tip
-  good: "Look at those petals! A good night's rest works wonders. Little plants like a familiar rhythm. Shall we try resting at the same time tonight?",
-  wilted: "That little plant had a hard night. Leave the phone in its bed until morning, and tonight's seed will be fine.",
-  growth: 'Your plant could use a longer night. Shall we go to bed half an hour earlier tonight?',
-  stem: 'The stem is a little short, dear. A quiet, dark and cool room helps with deep sleep.',
-  leaves: 'You woke up a few times. Try less water and no caffeine in the evening, sweetie.',
-  flower: 'Dreams come late in the night. Sleep a little longer in the morning if you can.',
-  symmetry: 'Little plants like a familiar rhythm. Shall we try resting at the same time tonight?',
-};
+
+const icon = (name, label) => `<img class="source" src="images/icons/${name}.svg" alt="${label}" title="${label}">`;
+const HEALTH = icon('health', 'Apple Health'), DOCK = icon('dock', 'Bloomorrow Dock'), YOU = icon('answers', 'Your answers');
+const waiting = (plant) => plant?.sleep_source === WAITING;     // no watch, and the morning questions are not answered
 
 let plants = {};                 // night_date -> plant that has ended
 let selected = null;
@@ -53,7 +50,7 @@ function renderCalendar() {
   const [y, m] = selected.split('-').map(Number);
   const month = selected.slice(0, 7);
   $('calendar-month').textContent = `${MONTHS[m - 1]} ${y}`;
-  const blooms = Object.values(plants).filter((p) => p.status === 'complete' && p.night_date.startsWith(month)).length;
+  const blooms = Object.values(plants).filter((p) => p.status === 'complete' && !waiting(p) && p.night_date.startsWith(month)).length;
   $('calendar-blooms').textContent = `${blooms} Bloom`;
 
   const first = `${month}-01`;
@@ -65,12 +62,12 @@ function renderCalendar() {
     const day = document.createElement('button');
     day.className = 'day';
     day.classList.toggle('other-month', !date.startsWith(month));
-    day.classList.toggle('bloomed', plant?.status === 'complete');
+    day.classList.toggle('bloomed', plant?.status === 'complete' && !waiting(plant));
     day.classList.toggle('wilted', plant?.status === 'withered');
     day.classList.toggle('selected', date === selected);
     day.disabled = date > getState().night;
-    day.setAttribute('aria-label', `${date}${plant ? `, ${SPECIES[speciesOf(plant.traits)].name}${plant.status === 'withered' ? ', wilted' : ''}` : ''}`);
-    if (plant) { const img = new Image(); img.src = `images/flowers/small/${speciesOf(plant.traits)}.png`; img.alt = ''; day.append(img); }
+    day.setAttribute('aria-label', `${date}${waiting(plant) ? ', sprout' : plant ? `, ${SPECIES[speciesOf(plant.traits)].name}${plant.status === 'withered' ? ', wilted' : ''}` : ''}`);
+    if (plant) { const img = new Image(); img.src = waiting(plant) ? 'images/growth/sprout.png' : `images/flowers/small/${speciesOf(plant.traits)}.png`; img.alt = ''; day.append(img); }
     day.append(document.createElement('i'), String(Number(date.slice(8))));
     day.addEventListener('click', () => select(date));
     return day;
@@ -88,17 +85,22 @@ async function renderOverview(date) {
   if (date !== selected) return;                                 // another day was tapped meanwhile
   if (!night) { $('overview-body').innerHTML = '<p class="empty">No plant was grown on this night.</p>'; return; }
 
+  if (waiting(plant)) {
+    $('overview-body').innerHTML = `<p class="empty"><img src="images/growth/sprout.png" alt="">${date === addDays(getState().night, -1)
+      ? 'Your sprout is waiting.<br>Open Home and tell Grandma how you slept.' : 'The morning questions were not answered,<br>so this sprout did not bloom.'}</p>`;
+    return;
+  }
+
   const s = night.session, tz = getState().user.timezone;
   const species = speciesOf(night.traits), wilted = plant.status === 'withered';
-  const score = sleepScore(s), last = before && sleepScore(before.session);
+  const score = sleepScore(s), last = before && fromHealth(before.session) && sleepScore(before.session);
   const minutes = stageMinutes(s), timeline = stageTimeline(s);
   const total = timeline.reduce((sum, b) => sum + b.min, 0);
   const from = Date.parse(s.sleep_start), to = Date.parse(s.sleep_end);
   const at = (k) => localHHMM(new Date(from + (to - from) * k), tz);
-  const g = grades(night.traits);
-  const weakest = Object.keys(g).sort((a, b) => g[a] - g[b])[0];
-  const advice = wilted ? ADVICE.wilted : score >= 80 || g[weakest] === 2 ? ADVICE.good : ADVICE[weakest];
 
+  const watch = fromHealth(s), asked = !!night.answers;
+  const slept = watch ? s.total_sleep_min : Math.round((to - from) / 60e3);
   let x = 0;
   const blocks = timeline.map(({ stage, min }) => {
     const block = html`<i class="${stage}" style="left:${(x / total) * 100}%;width:${(min / total) * 100}%" title="${stage} ${duration(min)}"></i>`;
@@ -108,24 +110,34 @@ async function renderOverview(date) {
 
   $('overview-body').innerHTML = html`
     <div class="overview-top">
-      <div class="score">
+      ${watch ? '' : html`<div class="score">
+        <span class="small-title">${YOU} You felt</span>
+        <strong class="word">${asked ? answerLabel('body', night.answers.body) : '-'}</strong>
+        <span class="badge">${asked ? 'Your answers' : 'No sleep data'}</span>
+      </div>`}
+      <div class="score" ${watch ? '' : 'hidden'}>
         <span class="small-title">Sleep score</span>
         <strong>${score}</strong>
-        ${last == null ? '' : html`<span class="last-night">Last Night <b>${last}</b> <i class="${score > last ? 'up' : score < last ? 'down' : ''}"></i></span>`}
+        ${last == null || last === false ? '' : html`<span class="last-night">Last Night <b>${last}</b> <i class="${score > last ? 'up' : score < last ? 'down' : ''}"></i></span>`}
         <span class="badge ${scoreLabel(score).toLowerCase()}">${scoreLabel(score)}</span>
       </div>
       <div><div class="graph-paper ${wilted ? 'wilted' : ''}"><img src="images/flowers/large/${species}.png" alt=""></div>
         <p class="plant-name"><b>${SPECIES[species].name}</b> ${wilted ? '[wilted]' : `[${SPECIES[species].latin}]`}${night.traits.dew && !wilted ? '<br>+ Dewdrop from a good nap' : ''}</p></div>
     </div>
     <dl class="times">
-      <div><dt>Sleep Duration</dt><dd>${Math.floor(s.total_sleep_min / 60)} h ${s.total_sleep_min % 60} m</dd></div>
-      <div><dt>Wake-up Time</dt><dd>${clock12(localHHMM(new Date(to), tz))}</dd></div>
-      <div><dt>Sleep Onset</dt><dd>${clock12(localHHMM(new Date(from), tz))}</dd></div>
+      ${watch || asked ? html`<div><dt>${watch ? 'Sleep Duration' : 'Phone in Dock'}</dt><dd>${watch ? HEALTH : DOCK}${Math.floor(slept / 60)} h ${slept % 60} m</dd></div>
+      <div><dt>Wake-up Time</dt><dd>${watch ? HEALTH : DOCK}${clock12(localHHMM(new Date(to), tz))}</dd></div>` : ''}
+      <div><dt>Sleep Onset</dt><dd>${DOCK}${clock12(localHHMM(new Date(from), tz))}</dd></div>
     </dl>
+    ${watch ? html`<p class="from">${icon('watch', 'Apple Watch')} Sleep stages from Apple Watch</p>
     <div class="timeline">${blocks}</div>
     <div class="timeline-times"><span>${at(0)}</span><span>${at(1 / 3)}</span><span>${at(2 / 3)}</span><span>${at(1)}</span></div>
-    <div class="stages">${STAGES.map(([key, label]) => html`<span class="${key}">${label}</span><div><i class="${key}" style="width:${(minutes[key] / (s.total_sleep_min + minutes.awake)) * 100}%"></i></div><b>${duration(minutes[key])}</b>`).join('')}</div>
-    <div class="advice"><div><b>Grandma's Advice</b><p>${advice}</p></div><img src="images/grandma/small.png" alt="Grandma"></div>`;
+    <div class="stages">${STAGES.map(([key, label]) => html`<span class="${key}">${label}</span><div><i class="${key}" style="width:${(minutes[key] / (s.total_sleep_min + minutes.awake)) * 100}%"></i></div><b>${duration(minutes[key])}</b>`).join('')}</div>` : asked ? html`<dl class="answers">${Object.entries(QUESTIONS).map(([key, { ask }]) => `<dt>${ask}</dt><dd>${answerLabel(key, night.answers[key])}</dd>`).join('')}</dl>` : ''}
+    <p class="from legend">${watch ? `${HEALTH} Apple Health` : asked ? `${YOU} Your answers` : ''} ${DOCK} Bloomorrow Dock</p>
+    <div class="advice"><div><b>Grandma's Advice</b><p id="overview-advice">...</p></div><img src="images/grandma/small.png" alt="Grandma"></div>`;
+
+  const line = await source.getAdvice(date).catch(() => null);   // written by the AI once, then saved
+  if (date === selected && $('overview-advice')) $('overview-advice').textContent = line ?? ADVICE[adviceTopic({ ...night, status: plant.status })];
 }
 
 $('day-before').addEventListener('click', () => select(addDays(selected, -1)));

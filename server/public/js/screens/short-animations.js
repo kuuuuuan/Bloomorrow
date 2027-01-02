@@ -4,7 +4,7 @@
  * Purpose: Animations that exist only in the browser: planting a seed (3 s), the
  * fast-forward growth (6 s), and playing back a night fetched by console command.
  */
-import { chooseScreen } from './choose-screen.js';
+import { chooseScreen, SPROUT } from './choose-screen.js';
 import { isClosed } from './page-navigation.js';
 import { hhmmToMin, localMinFromNoon, minsFromNoon, minToHHMM } from '../../shared/time-zone.js';
 
@@ -16,6 +16,7 @@ let replay = null;               // { start, plantId }
 let fetched = null;              // { start, night } while a fetched night is on screen
 let lastPlantId;                 // undefined until the first state arrives
 let replayedPlantId = null;
+let askedPlantId = null;         // this plant was a sprout on screen: it grows on from there
 
 /** Start the planting animation only for a newly planted seed, not on every update. True when it starts. */
 export function watchForNewSeed(state, now) {
@@ -40,6 +41,7 @@ export function currentScreen(state, now) {
   if (fetched && state) return fetchedScreen(state);
   const screen = chooseScreen(state, now, isClosed);
   const t = performance.now();
+  if (screen.name === 'ask') askedPlantId = screen.plant.id;
   if (planting && screen.name === 'growing' && t - planting.start < PLANTING_MS) {
     return { ...screen, name: 'planting', k: (t - planting.start) / PLANTING_MS };
   }
@@ -47,7 +49,7 @@ export function currentScreen(state, now) {
     if (replayedPlantId !== screen.plant.id) { replayedPlantId = screen.plant.id; replayGrowth(screen.plant.id); }
     if (replay?.plantId === screen.plant.id) {
       const k = (t - replay.start) / REPLAY_MS;
-      if (k < 1) return { ...screen, name: 'replay', t: k };
+      if (k < 1) return { ...screen, name: 'replay', t: askedPlantId === screen.plant.id ? SPROUT + (1 - SPROUT) * k : k };
       replay = null;
     }
   }

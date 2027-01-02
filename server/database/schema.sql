@@ -87,3 +87,32 @@ CREATE TABLE IF NOT EXISTS naps (
   ended_at    TEXT,
   PRIMARY KEY (user_id, day)
 );
+
+-- Dock and Apple Health connection of each user. No row = both connected. Values: shared/connections.js.
+-- The Wi-Fi password is never stored.
+CREATE TABLE IF NOT EXISTS connections (
+  user_id    INTEGER PRIMARY KEY REFERENCES users(id),
+  dock       TEXT NOT NULL,
+  health     TEXT NOT NULL,
+  dock_id    TEXT NOT NULL,
+  wifi_name  TEXT NOT NULL
+);
+
+-- Morning answers of a night without a watch. Values: shared/morning-answers.js.
+CREATE TABLE IF NOT EXISTS morning_answers (
+  user_id     INTEGER NOT NULL REFERENCES users(id),
+  night_date  TEXT    NOT NULL,
+  dreams      TEXT    NOT NULL,
+  waking      TEXT    NOT NULL,
+  body        TEXT    NOT NULL,
+  PRIMARY KEY (user_id, night_date)
+);
+
+-- Grandma's Advice written by the AI, once per night. facts = the JSON it was written from; other facts = write it again.
+CREATE TABLE IF NOT EXISTS advice (
+  user_id     INTEGER NOT NULL REFERENCES users(id),
+  night_date  TEXT    NOT NULL,
+  facts       TEXT    NOT NULL,
+  line        TEXT    NOT NULL,
+  PRIMARY KEY (user_id, night_date)
+);

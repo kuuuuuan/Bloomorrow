@@ -46,6 +46,10 @@ companion, offers bedtime reminders and a morning recap.
 - Bloomorrow interface from Figma: home, collection, planting calendar with a sleep
   overview, and one night page for waiting, planting, growing, crying, and wilted.
 - Six flowers with bud, half-open, and open art.
+- Dock setup pages (guide, Wi-Fi form, result) and an Apple Health permission page, as a
+  clickable simulation. Home shows a dock button only while the dock is not connected.
+- Works without a watch: the plant stays a sprout until three morning questions are answered.
+- Icons in the overview show whether a number comes from Apple Health, the dock, or the user.
 - Daytime naps of 5 to 60 minutes: a short nap that ends on time adds a dewdrop to
   tonight's flower.
 - Bedtime rules: go to bed up to 2 hours early, get a one-minute last call 30 minutes
@@ -71,7 +75,7 @@ bloomorrow/
    ├─ cloudflared/                 Cloudflare Tunnel example
    └─ public/
       ├─ index.html                The page
-      ├─ css/                      base.css, day-pages.css, garden-shop.css, night-pages.css
+      ├─ css/                      base.css, day-pages.css, garden-shop.css, night-pages.css, setup-pages.css
       ├─ images/                   Art exported from Figma
       │  ├─ garden/                Garden map (Tiled) and shop art
       │  ├─ growth/                Seed, soil, and bud / half / full heads of the growing plant
@@ -93,6 +97,7 @@ bloomorrow/
       │  │  ├─ nap-alarm.js        Sound when a nap is over
       │  │  ├─ garden-shop.js      Shop and the layered garden
       │  │  ├─ grandma-dialog.js   Reminder, nap time, good night, and morning check
+      │  │  ├─ setup-pages.js      Connect the dock, Apple Health permission
       │  │  └─ settings.js, short-message.js
       │  ├─ drawing/
       │  │  ├─ draw-plant.js, draw-night-plant.js, flower-images.js
@@ -105,6 +110,9 @@ bloomorrow/
          ├─ sleep-details.js       Sleep score and stages for the overview
          ├─ plant-lifecycle.js     When planting is open; growing -> crying -> withered / complete
          ├─ nap-rules.js           Nap length, opening hours, and the dewdrop
+         ├─ connections.js         Dock and Apple Health: connected or not
+         ├─ morning-answers.js     Three questions for a night without a watch
+         ├─ sleep-advice.js        Grandma's Advice: which tip, and the facts for the AI
          ├─ shop-items.js          Shop items, prices, and coins
          └─ time-zone.js           Time-zone and night-boundary helpers
 ```
@@ -180,6 +188,11 @@ Keep real API keys and Wi-Fi credentials out of source control. Without an
 OpenAI key, Grandma uses the bundled `public/js/grandma/grandma-lines.json` text. If the remote
 request fails, the browser also falls back to local lines.
 
+Grandma's Advice in the Garden overview uses the same key. A rule picks the tip (the weakest
+sleep rule), and the AI says it in Grandma's words with that night's numbers. Each night is
+written once and saved; it is written again only when the night's data changes. Without a key,
+or when the request fails, the built-in tip in `public/shared/sleep-advice.js` is shown.
+
 ## Console commands
 
 Press F12, open **Console**, and type `garden.help()`. The two data sources use
@@ -212,6 +225,11 @@ so an edit made in a database browser shows up the next time it runs.
 | `garden.wake()` | Jump to wake-up time and pick up the phone |
 | `garden.time("23:01")` / `garden.time(60)` / `garden.time("real")` | Jump forward (a time that has passed means the next day) / add minutes / real clock |
 | `garden.user({ bedtime: "23:00", wake: "07:15" })` | Change the schedule |
+| `garden.device("off")` / `garden.device("on")` | Dock not connected / connected (default) |
+| `garden.device("fail")` | Dock not connected, and the next try to connect fails once |
+| `garden.device("real")` | Follow the real board: not connected after 2.5 minutes without a signal |
+| `garden.health("off")` / `garden.health("on")` | No watch, morning questions / sleep from Apple Health (default) |
+| `garden.firstTime()` | First start: login, dock setup, Apple Health permission |
 | `garden.resetTonight()` | Remove tonight's plant and today's nap, and refund Grandma Day |
 | `garden.show()` | Print the current state |
 | `garden.use("mock")` / `garden.use("database")` | Switch data source |
@@ -219,8 +237,8 @@ so an edit made in a database browser shows up the next time it runs.
 | `garden.saveNight("2026-12-20", { hours: 6, status: "withered" })` | Mock only: type a past night |
 | `garden.resetAll()` | Mock only: back to the starting sample data |
 
-In database mode, `dock`, `undock`, `wake`, `nap`, `napEnd`, `time`, `user`, and
-`resetTonight` change the real database and the shared server clock.
+In database mode, `dock`, `undock`, `wake`, `nap`, `napEnd`, `time`, `user`, `device`, `health`,
+`firstTime`, and `resetTonight` change the real database and the shared server clock.
 
 ## Use a phone as the dock display
 
@@ -348,6 +366,34 @@ The nap length and closing time follow common advice: 20 to 30 minutes, and not
 after 3 p.m. ([Mayo Clinic](https://www.mayoclinic.org/healthy-lifestyle/adult-health/in-depth/napping/art-20048319)).
 The 8-hour rule and the dewdrop are design choices, not research findings.
 
+## Dock and Apple Health connection
+
+Both count as connected unless changed in the app or with `garden.device()` and
+`garden.health()`. The pages are a simulation: a web page cannot read Apple Health, and
+the current firmware still gets its Wi-Fi and token from `secrets.h`. The Wi-Fi
+password typed in the form is neither sent nor saved.
+
+Planned flow for a real phone app: the app finds the dock over Bluetooth, sends it the
+Wi-Fi name and password, and the dock then reports to the server over Wi-Fi by itself.
+This needs an ESP32; the ESP8266 has no Bluetooth and would open its own temporary Wi-Fi
+hotspot for the setup instead.
+
+### A night without a watch
+
+Run `garden.health("off")` before the night ends. The plant stays a sprout, and after
+waking up the answers stand in for the watch numbers:
+
+| Input | Values used by the plant rules | Plant result |
+|---|---|---|
+| Time in the dock | Minus 15 min to fall asleep and 10 min per awakening | Garden experience |
+| Did you dream? | None / a few / a lot = REM 17 / 22 / 27 | Flower |
+| Did you wake up at night? | Slept through / 1-2 times / often = 0 / 2 / 4 | Leaves |
+| How does your body feel? | Refreshed 23, okay 18, still sleepy 16, tired or heavy 12 (deep) | Stem |
+
+These values are game rules, not estimates of real REM or deep sleep, so the overview shows
+the answers instead of a score and sleep stages. They are in
+`server/public/shared/morning-answers.js`. Coins and the streak count the night either way.
+
 ## Database
 
 `server/database/schema.sql` creates the schema automatically when the server opens the
@@ -362,6 +408,9 @@ calculations use each user's IANA time zone.
 | `sleep_sessions` | One set of simulated sleep metrics per night | `total_sleep_min`, `deep_pct`, `rem_pct`, `awakenings`, `sleep_start` |
 | `plants` | Plant lifecycle and derived traits | `status`, `growth_pct`, `traits` (JSON text) |
 | `garden_items` | Shop items a user owns, and Grandma Days | `item_id`, `price_paid`, `worn` |
+| `connections` | Dock and Apple Health connection; no row means both connected | `dock`, `health`, `dock_id`, `wifi_name` |
+| `morning_answers` | Answers for a night without a watch | `dreams`, `waking`, `body` |
+| `advice` | Grandma's Advice written by the AI, one per night | `facts`, `line` |
 | `naps` | One daytime nap per day | `day`, `started_at`, `minutes`, `ended_at` |
 
 The seeded user is ID `1`; `?u=1` selects that user. This is a prototype
@@ -387,6 +436,9 @@ node database/add-night.js 2026-12-10 23:20 7.5 22 26 1
 | `POST` | `/api/shop` | Buy a shop item, or show one that is owned: `{"item": "house/blue"}`. |
 | `POST` | `/api/grandma-day` | Buy Grandma Day for tonight. |
 | `POST` | `/api/nap` | Start a nap with `{"minutes": 20}`, or end it with `{"end": true}`. |
+| `POST` | `/api/setup` | Save the connection: `{"dock": "off"}`, `{"health": "on"}`. |
+| `POST` | `/api/morning-answers` | `{"night": "2026-12-20", "answers": {"dreams": "many", "waking": "never", "body": "okay"}}`. |
+| `POST` | `/api/advice` | `{"night": "2026-12-20"}`. Returns `{"line": "..."}`, or `null` without an API key. |
 | `POST` | `/api/grandma` | Request a generated dialogue line; returns `line: null` without a key, or an error if the provider fails. |
 | `POST` | `/api/nfc` | Handles browser visits from an NFC-tag URL; only simulates a dock when configured. |
 | `GET` | `/api/nights?u=1` | Nights that have sleep data. |

@@ -15,6 +15,8 @@ import { sleepScore, stageMinutes, stageTimeline } from '../public/shared/sleep-
 import { nightOf, wakeAt, zonedTime, nextOccurrence, localHHMM } from '../public/shared/time-zone.js';
 import { CRY_SECONDS, plantingTime, changesAfterTime } from '../public/shared/plant-lifecycle.js';
 import { canNap, checkNap, napDew } from '../public/shared/nap-rules.js';
+import { sleepFromAnswers, WAITING, NO_DATA, ANSWERED } from '../public/shared/morning-answers.js';
+import { changeSetup, setupState } from '../public/shared/connections.js';
 import { grandmaDayPrice } from '../public/shared/shop-items.js';
 import { openDb, createClock, createGardenDatabase } from '../database/garden-database.js';
 
@@ -207,6 +209,65 @@ test('full night: plant, cry, re-dock, complete; and a wilted night', () => {
   L.resetTonight(1);
   assert.equal(L.getState(1).nap, null);
 
+  db.close();
+  for (const f of [file, `${file}-wal`, `${file}-shm`]) rmSync(f, { force: true });
+});
+
+// ---------- Connections and nights without a watch ----------
+test('connections: both on by default, and only known values are saved', () => {
+  assert.deepEqual([setupState(null, false).dockConnected, setupState(null, false).health], [true, 'on']);
+  assert.deepEqual([true, false].map((online) => setupState({ dock: 'real' }, online).dockConnected), [true, false]);
+  assert.equal(setupState(changeSetup(null, { dock: 'fail' }), true).dockConnected, false);
+  assert.throws(() => changeSetup(null, { dock: '' }), /dock must be/);
+  assert.throws(() => changeSetup(null, { dock_id: 'abc' }), /BLM/);
+});
+
+test('no watch: the sprout waits for the answers, then they decide the flower', () => {
+  const file = join(tmpdir(), `answers-test-${process.pid}.db`);
+  const db = openDb(file);
+  const clock = createClock();
+  const L = createGardenDatabase(db, clock);
+  db.prepare(`INSERT INTO users (id, name) VALUES (1, 'T')`).run();
+  const at = (iso) => { clock.offsetMs = Date.parse(iso) - Date.now(); };
+  const answers = { dreams: 'many', waking: 'often', body: 'tired' };
+
+  L.saveSetup(1, { health: 'off' });
+  at('2026-12-21T14:30:00Z');                                  // 22:30 local
+  L.dockWithoutDevice(1, true);
+  at('2026-12-21T23:00:00Z');                                  // 07:00 local
+  L.dockWithoutDevice(1, false);
+  let s = L.getState(1);
+  assert.deepEqual([s.garden[0].status, s.garden[0].sleep_source], ['complete', WAITING]);
+  assert.deepEqual([s.user.growth_total, s.look.flowers.length], [0, 0]);          // nothing bloomed yet
+  assert.throws(() => L.answerMorning(1, '2026-12-21', { ...answers, body: 'toString' }), /body must be/);
+  assert.throws(() => L.answerMorning(1, '2026-12-20', answers), /No sprout/);
+
+  L.answerMorning(1, '2026-12-21', answers);
+  s = L.getState(1);
+  const { traits, sleep_source } = s.garden[0];
+  assert.deepEqual([sleep_source, speciesOf(traits), traits.leafCount, traits.stemCm], [ANSWERED, 'poppy', 6, 7]);
+  assert.equal(L.getNight(1, '2026-12-21').session.total_sleep_min, 510 - 15 - 40);
+  assert.deepEqual(L.getNight(1, '2026-12-21').answers, answers);
+  assert.deepEqual([s.user.growth_total, s.look.flowers.length], [30, 1]);
+  assert.throws(() => L.answerMorning(1, '2026-12-21', answers), /No sprout/);      // only once
+
+  at('2026-12-22T15:00:00Z');
+  L.dockWithoutDevice(1, true);
+  at('2026-12-22T17:00:00Z');
+  L.dockWithoutDevice(1, false);
+  at('2026-12-22T17:04:00Z');
+  L.tick();
+  assert.deepEqual([L.getState(1).plant.status, L.getState(1).plant.sleep_source], ['withered', NO_DATA]);
+  L.saveSetup(1, { health: 'on' });                            // a new night with the watch is not asked about
+  at('2026-12-23T15:00:00Z');
+  L.dockWithoutDevice(1, true);
+  at('2026-12-23T23:00:00Z');
+  L.dockWithoutDevice(1, false);
+  assert.equal(L.getState(1).garden[0].sleep_source, 'fake-auto');
+
+  const leftIn = { night_date: '2026-12-21', planted_at: '2026-12-21T15:00:00Z', completed_at: '2026-12-22T15:00:00Z' };
+  const slept = sleepFromAnswers({ dreams: 'none', waking: 'never', body: 'okay' }, leftIn, { wake_time: '07:00', timezone: 'Asia/Taipei' });
+  assert.equal(slept.total_sleep_min, 12 * 60 - 15);           // left in the dock all day: counts until 4 hours after wake-up
   db.close();
   for (const f of [file, `${file}-wal`, `${file}-shm`]) rmSync(f, { force: true });
 });

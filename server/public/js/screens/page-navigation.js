@@ -3,16 +3,17 @@
  * File: server/public/js/screens/page-navigation.js
  * Purpose: Decides which page is visible.
  *
- * start -> login -> the three tabs (home, collection, garden). The home tab is
+ * start -> login -> the three tabs (home, collection, garden). connect and health open
+ * over the tabs from Settings or the home button (setup-pages.js). The home tab is
  * replaced by the night page or the wake-up page while a plant needs them.
  */
-import { FROM_NFC } from '../data/data-source.js';
+import { FROM_NFC, getState } from '../data/data-source.js';
 import { stopPlaying } from './short-animations.js';
 
 const $ = (id) => document.getElementById(id);
 const START_MS = 1800;
 const NIGHT_STATES = ['nap', 'planting', 'growing', 'crying', 'withered'];
-const MORNING_STATES = ['replay', 'complete'];
+const MORNING_STATES = ['ask', 'replay', 'complete'];
 
 // ---------- Small values kept on this phone ----------
 export const remembered = {
@@ -27,6 +28,8 @@ let onOpen = {};
 let wasCrying = false;
 
 export const signedIn = () => remembered.get('signed-in') === 'yes';
+/** Nobody has decided about Apple Health yet: log in -> connect the dock -> allow Apple Health. */
+export const firstStart = () => getState()?.setup.health === 'ask';
 export const waitForPhone = (on) => { waitingForPhone = on; };
 
 /** A finished or wilted plant is shown until the person closes it once. */
@@ -56,6 +59,8 @@ export function showPage(name) {
   const phone = $('phone');
   if (phone.dataset.page === name) return;
   phone.dataset.page = name;
+  const current = ['night', 'wake-up'].includes(name) ? 'home' : name;      // both replace the home tab
+  document.querySelectorAll('#tab-bar button').forEach((b) => (b.dataset.go === current ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   document.querySelector('meta[name=theme-color]').content = name === 'night' ? '#000000' : '#f4f1ec';
 }
 
@@ -69,7 +74,7 @@ export function startNavigation(openHandlers) {
     e.preventDefault();
     $('login-password').value = '';
     remembered.set('signed-in', 'yes');
-    goTo('home');
+    goTo(firstStart() ? 'connect' : 'home');
   });
   $('btn-logo').addEventListener('click', () => goTo('home'));
   document.querySelectorAll('#tab-bar button').forEach((b) => b.addEventListener('click', () => goTo(b.dataset.go)));

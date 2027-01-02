@@ -16,8 +16,10 @@ import express from 'express';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { openDb, createClock, createGardenDatabase } from './database/garden-database.js';
-import { GRANDMA_MODEL, grandmaAiReady, isGrandmaScene, writeGrandmaLine } from './grandma-ai.js';
+import { GRANDMA_MODEL, grandmaAiReady, isGrandmaScene, writeGrandmaLine, writeAdvice } from './grandma-ai.js';
 import { nextOccurrence } from './public/shared/time-zone.js';
+import { adviceFacts } from './public/shared/sleep-advice.js';
+import { WAITING } from './public/shared/morning-answers.js';
 
 // ---------- Runtime configuration and service setup ----------
 const PORT = Number(process.env.PORT || 3000);
@@ -102,6 +104,25 @@ app.post('/api/nap', (req, res) => {
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
+// Dock and Apple Health connection. Only the result is saved; a Wi-Fi password is never sent here.
+app.post('/api/setup', (req, res) => {
+  const userId = userIdOf(req.body?.u);
+  try {
+    garden.saveSetup(userId, req.body);
+    push(userId);
+    res.json({ ok: true });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+app.post('/api/morning-answers', (req, res) => {
+  const userId = userIdOf(req.body?.u);
+  try {
+    garden.answerMorning(userId, req.body?.night, req.body?.answers);
+    push(userId);
+    res.json({ ok: true });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
 app.post('/api/nfc', (req, res) => {
   const userId = userIdOf(req.body?.u);
   if (!NFC_DOCK) return res.json({ ok: true, docked: false });
@@ -117,6 +138,30 @@ app.post('/api/grandma', async (req, res) => {
     res.json({ line: await writeGrandmaLine(req.body) });
   } catch (e) {
     console.warn('[grandma] LLM failed:', e.message);
+    res.status(502).json({ error: 'llm_failed' });
+  }
+});
+
+// Grandma's Advice for one night. Body: {"night": "2026-12-20"}, or {"data": night} in mock mode, which saves the line itself.
+const writing = new Map();       // the phone and the computer may ask for the same night at once: ask the AI only once
+app.post('/api/advice', async (req, res) => {
+  const userId = userIdOf(req.body?.u), { night, data } = req.body || {};
+  let facts;
+  try {
+    const found = data ?? garden.getNight(userId, String(night));
+    if (!found || found.session.source === WAITING) return res.status(404).json({ error: 'no advice for this night' });
+    facts = adviceFacts(found);
+  } catch { return res.status(400).json({ error: 'not a night' }); }
+  const key = JSON.stringify(facts);
+  const saved = data ? null : garden.savedAdvice(userId, night, key);
+  if (saved || !grandmaAiReady) return res.json({ line: saved });      // no API key: the page uses its built-in tip
+  try {
+    if (!writing.has(key)) writing.set(key, writeAdvice(facts).finally(() => writing.delete(key)));
+    const line = await writing.get(key);
+    if (!data) garden.saveAdvice(userId, night, key, line);
+    res.json({ line });
+  } catch (e) {
+    console.warn('[grandma] advice failed:', e.message);
     res.status(502).json({ error: 'llm_failed' });
   }
 });
